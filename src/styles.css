@@ -59,8 +59,10 @@ section .list { margin-top: 0; }
 .row .text { flex: 1; min-width: 0; }
 .row .title { font-size: 17px; flex: 1 1 auto; min-width: 0; }
 .row .subtitle { font-size: 13px; color: var(--muted); margin-top: 2px; }
-.chips { display: flex; flex-wrap: wrap; gap: 6px; flex-basis: 100%; margin-top: -2px; }
-.chip { font-size: 13px; padding: 3px 10px; border-radius: 999px; background: var(--fill); color: var(--accent); white-space: nowrap; }
+.filters { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; margin: 10px -20px 0; padding: 0 20px; }
+.filters::-webkit-scrollbar { display: none; }
+.chip { font-size: 15px; padding: 6px 14px; border-radius: 999px; background: var(--fill); color: var(--text); white-space: nowrap; flex: none; }
+.chip.on { background: var(--accent); color: #fff; }
 .chip:active { opacity: 0.6; }
 .star { width: 32px; height: 32px; display: grid; place-items: center; color: var(--muted); flex: none; }
 .star.on { color: var(--star); }
