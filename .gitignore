@@ -1,4 +1,4 @@
 node_modules
-.env
-data/
-data.zip
+dist
+.wrangler
+.dev.vars

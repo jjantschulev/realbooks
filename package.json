@@ -1,13 +1,21 @@
 {
   "name": "realbooks",
-  "version": "1.0.0",
-  "main": "server.js",
-  "author": "Jordan Jantschulev <j.jantschulev@gmail.com>",
-  "license": "MIT",
-  "dependencies": {
-    "body-parser": "^1.18.3",
-    "dotenv": "^7.0.0",
-    "express": "^4.16.4",
-    "pg": "^7.10.0"
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -p . && tsc -p worker && vite build",
+    "preview": "npm run build && wrangler dev",
+    "deploy": "npm run build && wrangler deploy",
+    "convert-pages": "node scripts/convert-pages.ts",
+    "upload-pages": "node scripts/upload-pages.ts"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261217.1",
+    "@types/node": "^26.6.12",
+    "sharp": "^0.35.6",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.4",
+    "wrangler": "^4.176.0"
   }
 }
