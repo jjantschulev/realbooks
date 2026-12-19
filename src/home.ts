@@ -2,6 +2,7 @@ import { search, type Catalog, type Song } from "./catalog";
 import { h, icon } from "./dom";
 import { FILTERS, type Filter } from "./filters";
 import { isFavourite, library, toggleFavourite } from "./library";
+import { limitName, pickRandom, RANDOM_LIMITS, randomSettings } from "./random";
 
 type Open = (song: Song) => void;
 
@@ -35,6 +36,12 @@ export function home(catalog: Catalog, open: Open) {
     }),
   );
   const shuffle = h("button", { className: "shuffle", ariaLabel: "Random song" }, icon("shuffle"));
+  const limit = h(
+    "select",
+    { className: "limit", ariaLabel: "Random from", onchange: () => randomSettings.set({ top: Number(limit.value) }) },
+    ...RANDOM_LIMITS.map((top) => h("option", { value: String(top), textContent: limitName(top) })),
+  );
+  limit.value = String(randomSettings.get().top);
 
   const browsing = () => input.value.trim() !== "" || active.size > 0;
   const visible = () =>
@@ -49,9 +56,10 @@ export function home(catalog: Catalog, open: Open) {
     content.replaceChildren(...(browsing() ? results(visible(), open) : saved(catalog, open)));
   };
 
+  const random = (current?: Song) => pickRandom(visible(), current);
   shuffle.onclick = () => {
-    const pool = browsing() ? visible() : catalog.songs;
-    if (pool.length) open(pool[Math.floor(Math.random() * pool.length)]);
+    const song = random();
+    if (song) open(song);
   };
 
   input.addEventListener("input", () => {
@@ -70,18 +78,19 @@ export function home(catalog: Catalog, open: Open) {
   library.subscribe(render);
   render();
 
-  return h(
+  const element = h(
     "div",
     { className: "home" },
     h(
       "header",
       {},
-      h("div", { className: "title-row" }, h("h1", {}, "Real Books"), shuffle),
+      h("div", { className: "title-row" }, h("h1", {}, "Real Books"), h("div", { className: "randomizer" }, limit, shuffle)),
       h("label", { className: "search" }, icon("search"), input, clear),
       h("nav", { className: "filters" }, ...chips),
     ),
     content,
   );
+  return { element, random };
 }
 
 function results(songs: Song[], open: Open) {

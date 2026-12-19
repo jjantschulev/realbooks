@@ -1,6 +1,6 @@
 import "./styles.css";
 import { checkAuth, signIn } from "./auth";
-import { loadCatalog, type Catalog, type Chart } from "./catalog";
+import { loadCatalog, type Catalog, type Chart, type Song } from "./catalog";
 import { h, icon } from "./dom";
 import { home } from "./home";
 import { importFirstLibrary, library, placeOf } from "./library";
@@ -35,7 +35,14 @@ function start(catalog: Catalog) {
     }
     const place = placeOf(chart.song);
     const page = (history.state as { page?: number } | null)?.page ?? (place.chart === chart ? place.page : chart.page);
-    open = viewer(catalog, chart, page, close, (other) => navigate(other, other.page, true));
+    open = viewer(catalog, chart, page, {
+      close,
+      switchTo: (other) => navigate(other, other.page, true),
+      shuffle: () => {
+        const song = homeView.random(chart.song);
+        if (song) openSong(song, true);
+      },
+    });
     app.append(open.element);
   };
 
@@ -51,12 +58,12 @@ function start(catalog: Catalog) {
     else history.replaceState(null, "", "/"), render();
   };
 
-  app.replaceChildren(
-    home(catalog, (song) => {
-      const { chart, page } = placeOf(song);
-      navigate(chart, page);
-    }),
-  );
+  const openSong = (song: Song, replace = false) => {
+    const { chart, page } = placeOf(song);
+    navigate(chart, page, replace);
+  };
+  const homeView = home(catalog, (song) => openSong(song));
+  app.replaceChildren(homeView.element);
   window.addEventListener("popstate", render);
   render();
 

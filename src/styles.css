@@ -40,6 +40,8 @@ svg { display: block; }
 }
 .home h1 { font-size: 34px; font-weight: 700; letter-spacing: 0.01em; margin: 8px 0 10px; }
 .title-row { display: flex; align-items: center; justify-content: space-between; }
+.randomizer { display: flex; align-items: center; gap: 8px; }
+.limit { appearance: none; -webkit-appearance: none; border: 0; background: none; font: inherit; font-size: 15px; color: var(--accent); text-align: right; padding: 0 4px; }
 .shuffle { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; color: var(--accent); background: var(--fill); }
 .shuffle:active { opacity: 0.6; }
 .search { display: flex; align-items: center; gap: 6px; background: var(--fill); border-radius: 10px; padding: 0 8px; height: 40px; color: var(--muted); }
@@ -107,7 +109,7 @@ section .list { margin-top: 0; }
 .bar .star.on { color: var(--star); }
 .bar .heading { flex: 1; min-width: 0; text-align: center; }
 .bar .title { font-size: 17px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.bar .subtitle { font-size: 12px; color: var(--muted); }
+.bar .subtitle { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bar .actions { display: flex; min-width: 40px; justify-content: flex-end; }
 .menu { position: absolute; top: calc(100% + 6px); right: max(10px, env(safe-area-inset-right)); background: var(--card); border-radius: 12px; box-shadow: 0 10px 40px rgba(0,0,0,0.2); overflow: hidden; min-width: 220px; }
 .menu button { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 12px 16px; font-size: 17px; color: var(--text); }
