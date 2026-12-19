@@ -1,11 +1,11 @@
-import { matches, search, type Catalog, type Song } from "./catalog";
+import { search, type Catalog, type Song } from "./catalog";
 import { h, icon } from "./dom";
+import { FILTERS, type Filter } from "./filters";
 import { isFavourite, library, toggleFavourite } from "./library";
-import { STYLES, type Filter } from "./styles";
 
 type Open = (song: Song) => void;
 
-const FILTERS: { filter: Filter; name: string }[] = [...STYLES.map((style) => ({ filter: style, name: style.name })), { filter: "blues", name: "Blues" }];
+const TOP_RANK = 100;
 
 export function home(catalog: Catalog, open: Open) {
   const input = h("input", {
@@ -19,26 +19,39 @@ export function home(catalog: Catalog, open: Open) {
   input.setAttribute("autocorrect", "off");
   input.setAttribute("aria-label", "Search");
 
-  let filter: Filter | null = null;
+  const active = new Map<Filter["group"], Filter>();
   const clear = h("button", { className: "clear", ariaLabel: "Clear", hidden: true }, icon("clear"));
   const content = h("main", { className: "content" });
-  const chips = FILTERS.map((option) =>
+  const chips = FILTERS.map((filter) =>
     h("button", {
       className: "chip",
-      textContent: option.name,
+      textContent: filter.name,
       onclick: () => {
-        filter = filter === option.filter ? null : option.filter;
+        if (active.get(filter.group) === filter) active.delete(filter.group);
+        else active.set(filter.group, filter);
         render();
         content.scrollTop = 0;
       },
     }),
   );
+  const shuffle = h("button", { className: "shuffle", ariaLabel: "Random song" }, icon("shuffle"));
+
+  const browsing = () => input.value.trim() !== "" || active.size > 0;
+  const visible = () =>
+    search(
+      catalog.songs.filter((song) => [...active.values()].every((filter) => filter.test(song))),
+      input.value.trim(),
+    );
 
   const render = () => {
-    const query = input.value.trim();
-    clear.hidden = query === "";
-    chips.forEach((chip, i) => chip.classList.toggle("on", FILTERS[i].filter === filter));
-    content.replaceChildren(...(query || filter ? results(catalog, query, filter, open) : saved(catalog, open)));
+    clear.hidden = input.value.trim() === "";
+    chips.forEach((chip, i) => chip.classList.toggle("on", active.get(FILTERS[i].group) === FILTERS[i]));
+    content.replaceChildren(...(browsing() ? results(visible(), open) : saved(catalog, open)));
+  };
+
+  shuffle.onclick = () => {
+    const pool = browsing() ? visible() : catalog.songs;
+    if (pool.length) open(pool[Math.floor(Math.random() * pool.length)]);
   };
 
   input.addEventListener("input", () => {
@@ -63,7 +76,7 @@ export function home(catalog: Catalog, open: Open) {
     h(
       "header",
       {},
-      h("h1", {}, "Real Books"),
+      h("div", { className: "title-row" }, h("h1", {}, "Real Books"), shuffle),
       h("label", { className: "search" }, icon("search"), input, clear),
       h("nav", { className: "filters" }, ...chips),
     ),
@@ -71,9 +84,7 @@ export function home(catalog: Catalog, open: Open) {
   );
 }
 
-function results(catalog: Catalog, query: string, filter: Filter | null, open: Open) {
-  const pool = filter ? catalog.songs.filter((song) => matches(song, filter)) : catalog.songs;
-  const songs = search(pool, query);
+function results(songs: Song[], open: Open) {
   if (songs.length === 0) return [h("p", { className: "empty" }, "No songs found")];
   return [h("ul", { className: "list" }, ...songs.map((song) => songRow(song, open)))];
 }
@@ -99,7 +110,7 @@ function songRow(song: Song, open: Open) {
     event.stopPropagation();
     toggleFavourite(song);
   };
-  const kind = song.blues ? `${song.style.name} · Blues` : song.style.name;
+  const kind = [song.rank <= TOP_RANK && `#${song.rank}`, song.style.name, song.blues && "Blues"].filter(Boolean).join(" · ");
   const row = h(
     "li",
     { className: "row" },

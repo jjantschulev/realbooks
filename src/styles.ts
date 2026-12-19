@@ -10,6 +10,5 @@ export const STYLES = [
 ] as const;
 
 export type Style = (typeof STYLES)[number];
-export type Filter = Style | "blues";
 
 export const styleById = (id: string) => STYLES.find((style) => style.id === id);
