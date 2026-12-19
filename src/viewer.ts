@@ -62,8 +62,8 @@ export function viewer(catalog: Catalog, chart: Chart, startPage: number, close:
     const visible = catalog.chartAt(book, current) ?? chart;
     title.textContent = visible.song.title;
     subtitle.textContent = `${book.name} · ${current} of ${book.pages}`;
-    star.replaceChildren(icon(isFavourite(chart) ? "starred" : "star"));
-    star.classList.toggle("on", isFavourite(chart));
+    star.replaceChildren(icon(isFavourite(chart.song) ? "starred" : "star"));
+    star.classList.toggle("on", isFavourite(chart.song));
   }
 
   function jump(page: number, behavior: ScrollBehavior = "smooth") {
@@ -113,7 +113,7 @@ export function viewer(catalog: Catalog, chart: Chart, startPage: number, close:
 
   const keepPage = new ResizeObserver(() => jump(current, "instant"));
   back.onclick = close;
-  star.onclick = () => toggleFavourite(chart);
+  star.onclick = () => toggleFavourite(chart.song);
   const unsubscribeLibrary = library.subscribe(() => show(current));
   const unsubscribeSettings = settings.subscribe(() => {
     renderDisplay();

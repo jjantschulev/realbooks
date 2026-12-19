@@ -1,4 +1,4 @@
-import { BOOKS, pagePath } from "./books";
+import { pagePath } from "./books";
 import type { Catalog } from "./catalog";
 import { library } from "./library";
 
@@ -21,12 +21,10 @@ export async function registerOffline() {
 export async function saveFavourites(catalog: Catalog) {
   if (!("caches" in window)) return;
   const cache = await caches.open(PAGES_CACHE);
-  const paths = library.get().favourites.flatMap(({ book: bookId, page }) => {
-    const chart = catalog.chart(bookId, page);
-    const book = BOOKS.find((b) => b.id === bookId);
-    if (!chart || !book) return [];
-    return Array.from({ length: chart.end - chart.page + 1 }, (_, i) => pagePath(book, chart.page + i));
-  });
+  const paths = library
+    .get()
+    .favourites.flatMap((slug) => catalog.song(slug)?.charts ?? [])
+    .flatMap((chart) => Array.from({ length: chart.end - chart.page + 1 }, (_, i) => pagePath(chart.book, chart.page + i)));
   for (const path of paths) {
     if (await cache.match(path)) continue;
     const response = await fetch(path);

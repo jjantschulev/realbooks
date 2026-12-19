@@ -3,7 +3,7 @@ import { checkAuth, signIn } from "./auth";
 import { loadCatalog, type Catalog, type Chart } from "./catalog";
 import { h, icon } from "./dom";
 import { home } from "./home";
-import { lastPageOf, library } from "./library";
+import { importFirstLibrary, library, placeOf } from "./library";
 import { registerOffline, saveFavourites } from "./offline";
 import { persistStorage } from "./storage";
 import { viewer } from "./viewer";
@@ -18,12 +18,11 @@ function route(catalog: Catalog, path: string): Chart | undefined {
   const song = catalog.song(slug);
   if (!song) return undefined;
   if (bookId) return song.charts.find((chart) => chart.book.id === bookId);
-  const { favourites, recent } = library.get();
-  const known = [...favourites, ...recent].find((ref) => song.charts.some((chart) => chart.book.id === ref.book && chart.page === ref.page));
-  return song.charts.find((chart) => chart.book.id === known?.book && chart.page === known?.page) ?? song.charts[0];
+  return placeOf(song).chart;
 }
 
 function start(catalog: Catalog) {
+  importFirstLibrary(catalog);
   let open: ReturnType<typeof viewer> | null = null;
 
   const render = () => {
@@ -34,7 +33,8 @@ function start(catalog: Catalog) {
       if (location.pathname !== "/") history.replaceState(null, "", "/");
       return;
     }
-    const page = (history.state as { page?: number } | null)?.page ?? chart.page;
+    const place = placeOf(chart.song);
+    const page = (history.state as { page?: number } | null)?.page ?? (place.chart === chart ? place.page : chart.page);
     open = viewer(catalog, chart, page, close, (other) => navigate(other, other.page, true));
     app.append(open.element);
   };
@@ -51,7 +51,12 @@ function start(catalog: Catalog) {
     else history.replaceState(null, "", "/"), render();
   };
 
-  app.replaceChildren(home(catalog, (chart, page) => navigate(chart, page ?? lastPageOf(chart) ?? chart.page)));
+  app.replaceChildren(
+    home(catalog, (song) => {
+      const { chart, page } = placeOf(song);
+      navigate(chart, page);
+    }),
+  );
   window.addEventListener("popstate", render);
   render();
 
