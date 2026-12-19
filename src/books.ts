@@ -14,4 +14,6 @@ export const BOOKS: Book[] = [
   { id: "library", source: "Library", name: "Library", pages: 212 },
 ];
 
-export const pagePath = (book: Book, page: number) => `/pages/${book.id}/${page}.png`;
+const PAGE_VERSION = 2;
+
+export const pagePath = (book: Book, page: number) => `/pages/${book.id}/${page}.png?v=${PAGE_VERSION}`;

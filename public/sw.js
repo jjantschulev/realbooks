@@ -1,5 +1,5 @@
 const SHELL = "shell-v1";
-const PAGES = "pages-v1";
+const PAGES = "pages-v2";
 
 self.addEventListener("install", () => self.skipWaiting());
 
@@ -23,7 +23,7 @@ self.addEventListener("fetch", (event) => {
 
 async function cacheFirst(name, request) {
   const cache = await caches.open(name);
-  const cached = await cache.match(request, { ignoreSearch: true });
+  const cached = await cache.match(request);
   if (cached) return cached;
   const response = await fetch(request);
   if (response.ok) await cache.put(request, response.clone());

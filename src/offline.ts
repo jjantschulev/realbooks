@@ -2,7 +2,7 @@ import { BOOKS, pagePath } from "./books";
 import type { Catalog } from "./catalog";
 import { library } from "./library";
 
-export const PAGES_CACHE = "pages-v1";
+const PAGES_CACHE = "pages-v2";
 const SHELL_CACHE = "shell-v1";
 
 export async function registerOffline() {
