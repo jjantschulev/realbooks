@@ -1,60 +1,64 @@
-import { pagePath } from "./books";
+import { pagePath, type Book } from "./books";
 import type { Catalog, Chart } from "./catalog";
 import { h, icon } from "./dom";
 import { isFavourite, library, markOpened, toggleFavourite } from "./library";
+import { DISPLAY_MODES, settings, type DisplayMode } from "./settings";
 
 const PRELOAD = 2;
+const MODE_LABELS: Record<DisplayMode, string> = { fit: "Fit Page", fill: "Fill Width", spread: "Two Pages" };
 
 export function viewer(catalog: Catalog, chart: Chart, startPage: number, close: () => void, switchTo: (chart: Chart) => void) {
   const { book } = chart;
   let current = startPage;
 
-  const slides = Array.from({ length: book.pages }, (_, i) =>
-    h("div", { className: "slide" }, h("img", { alt: `Page ${i + 1}`, decoding: "async", draggable: false })),
-  );
-  const pager = h("div", { className: "pager" }, ...slides);
+  const slides = Array.from({ length: book.pages }, (_, i) => sheet(book, i + 1));
+  const pager = h("div", { className: "pager" }, ...slides.map((slide) => slide.element));
 
   const title = h("div", { className: "title" });
   const subtitle = h("div", { className: "subtitle" });
   const star = h("button", { className: "star", ariaLabel: "Favourite" });
   const back = h("button", { className: "back", ariaLabel: "Back" }, icon("back"));
+  const display = h("button", { className: "display", ariaLabel: "Display" });
+
   const others = chart.song.charts.filter((other) => other !== chart);
-  const menu = h(
-    "div",
-    { className: "menu", hidden: true },
-    ...others.map((other) => {
-      const item = h("button", { textContent: other.book.name });
-      item.onclick = () => switchTo(other);
-      return item;
-    }),
-  );
-  const switcher = others.length
-    ? h("button", { className: "switch", ariaLabel: "Other books", onclick: () => (menu.hidden = !menu.hidden) }, icon("books"))
-    : null;
+  const booksMenu = menu(others.map((other) => ({ label: other.book.name, select: () => switchTo(other) })));
+  const displayMenu = menu([]);
+  const menus = [booksMenu, displayMenu];
+  const toggle = (target: HTMLElement) => menus.forEach((m) => (m.hidden = m === target ? !m.hidden : true));
+  const switcher = others.length ? h("button", { className: "switch", ariaLabel: "Other books", onclick: () => toggle(booksMenu) }, icon("books")) : null;
+  display.onclick = () => toggle(displayMenu);
+
   const bar = h(
     "header",
     { className: "bar" },
     back,
     h("div", { className: "heading" }, title, subtitle),
-    h("div", { className: "actions" }, switcher, star),
-    menu,
+    h("div", { className: "actions" }, switcher, display, star),
+    booksMenu,
+    displayMenu,
   );
-  const root = h("div", { className: "viewer" }, pager, bar);
+  const root = h("div", { className: "viewer" }, bar, pager);
 
-  const step = () => (matchMedia("(orientation: landscape) and (min-width: 768px)").matches ? 2 : 1);
-  const slideWidth = () => slides[0].getBoundingClientRect().width;
+  const mode = () => settings.get().mode;
+  const step = () => (mode() === "spread" ? 2 : 1);
+  const slideWidth = () => slides[0].element.getBoundingClientRect().width;
   const zoomed = () => (visualViewport?.scale ?? 1) > 1.01;
+  const clamp = (page: number) => Math.min(Math.max(page, 1), book.pages);
 
-  function load(page: number) {
-    for (let p = page - PRELOAD; p <= page + PRELOAD + 1; p++) {
-      const img = slides[p - 1]?.firstElementChild as HTMLImageElement | undefined;
-      if (img && !img.src) img.src = pagePath(book, p);
-    }
+  function renderDisplay() {
+    root.dataset.mode = mode();
+    display.replaceChildren(icon(mode()));
+    displayMenu.replaceChildren(
+      ...DISPLAY_MODES.map((option) =>
+        menuItem({ label: MODE_LABELS[option], leading: icon(option), checked: option === mode(), select: () => settings.set({ mode: option }) }),
+      ),
+    );
   }
 
   function show(page: number) {
-    current = Math.min(Math.max(page, 1), book.pages);
-    load(current);
+    current = clamp(page);
+    root.dataset.parity = current % 2 ? "odd" : "even";
+    for (let p = current - PRELOAD; p <= current + PRELOAD + 1; p++) slides[p - 1]?.load();
     const visible = catalog.chartAt(book, current) ?? chart;
     title.textContent = visible.song.title;
     subtitle.textContent = `${book.name} · ${current} of ${book.pages}`;
@@ -62,8 +66,23 @@ export function viewer(catalog: Catalog, chart: Chart, startPage: number, close:
     star.classList.toggle("on", isFavourite(chart));
   }
 
-  function go(delta: number) {
-    pager.scrollTo({ left: (current - 1 + delta * step()) * slideWidth(), behavior: "smooth" });
+  function jump(page: number, behavior: ScrollBehavior = "smooth") {
+    pager.scrollTo({ left: (clamp(page) - 1) * slideWidth(), behavior });
+  }
+
+  function turn(direction: 1 | -1) {
+    const target = clamp(current + direction * step());
+    slides[target - 1].element.scrollTop = 0;
+    jump(target);
+  }
+
+  function advance(direction: 1 | -1) {
+    const slide = slides[current - 1].element;
+    if (mode() === "fill") {
+      const room = direction > 0 ? slide.scrollHeight - slide.clientHeight - slide.scrollTop : slide.scrollTop;
+      if (room > 4) return slide.scrollBy({ top: direction * slide.clientHeight * 0.85, behavior: "smooth" });
+    }
+    turn(direction);
   }
 
   let settle = 0;
@@ -76,37 +95,79 @@ export function viewer(catalog: Catalog, chart: Chart, startPage: number, close:
   });
 
   pager.addEventListener("click", (event) => {
-    if (zoomed()) return;
+    if (zoomed() || (event.target as Element).closest("button")) return;
     const x = event.clientX / window.innerWidth;
-    if (x < 0.25) go(-1);
-    else if (x > 0.75) go(1);
-    else root.classList.toggle("chrome-hidden"), (menu.hidden = true);
+    if (x < 0.25) advance(-1);
+    else if (x > 0.75) advance(1);
+    else {
+      root.classList.toggle("chrome-hidden");
+      menus.forEach((m) => (m.hidden = true));
+    }
   });
 
   const onKey = (event: KeyboardEvent) => {
-    if (["ArrowRight", "PageDown", " "].includes(event.key)) event.preventDefault(), go(1);
-    if (["ArrowLeft", "PageUp"].includes(event.key)) event.preventDefault(), go(-1);
+    if (["ArrowRight", "PageDown", " "].includes(event.key)) event.preventDefault(), advance(1);
+    if (["ArrowLeft", "PageUp"].includes(event.key)) event.preventDefault(), advance(-1);
     if (event.key === "Escape") close();
   };
-  const onResize = () => pager.scrollTo({ left: (current - 1) * slideWidth() });
 
+  const keepPage = new ResizeObserver(() => jump(current, "instant"));
   back.onclick = close;
   star.onclick = () => toggleFavourite(chart);
-  const unsubscribe = library.subscribe(() => show(current));
+  const unsubscribeLibrary = library.subscribe(() => show(current));
+  const unsubscribeSettings = settings.subscribe(() => {
+    renderDisplay();
+    displayMenu.hidden = true;
+    requestAnimationFrame(() => jump(current, "instant"));
+  });
 
   window.addEventListener("keydown", onKey);
-  window.addEventListener("resize", onResize);
+  keepPage.observe(pager);
+  renderDisplay();
   markOpened(chart, current);
   show(current);
-  requestAnimationFrame(onResize);
 
   return {
     element: root,
     destroy() {
       window.removeEventListener("keydown", onKey);
-      window.removeEventListener("resize", onResize);
-      unsubscribe();
+      keepPage.disconnect();
+      unsubscribeLibrary();
+      unsubscribeSettings();
       root.remove();
     },
   };
+}
+
+function sheet(book: Book, page: number) {
+  const src = pagePath(book, page);
+  const img = h("img", { alt: `Page ${page}`, decoding: "async", draggable: false });
+  const retry = h("button", { className: "retry", ariaLabel: "Try again" }, icon("retry"));
+  const frame = h("div", { className: "sheet" }, h("div", { className: "spinner" }), img, retry);
+  const element = h("div", { className: "slide" }, frame);
+
+  img.onload = () => (frame.className = "sheet loaded");
+  img.onerror = () => (frame.className = "sheet failed");
+  retry.onclick = () => {
+    frame.className = "sheet";
+    img.removeAttribute("src");
+    requestAnimationFrame(() => (img.src = src));
+  };
+
+  return {
+    element,
+    load() {
+      if (!img.getAttribute("src")) img.src = src;
+    },
+  };
+}
+
+type MenuItem = { label: string; leading?: Element; checked?: boolean; select: () => void };
+
+function menu(items: MenuItem[]) {
+  return h("div", { className: "menu", hidden: true }, ...items.map(menuItem));
+}
+
+function menuItem({ label, leading, checked, select }: MenuItem) {
+  return h("button", { onclick: select }, leading ?? null, h("span", {}, label), checked ? icon("check") : null);
 }

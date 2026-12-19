@@ -3,15 +3,21 @@ import { availableParallelism } from "node:os";
 import sharp from "sharp";
 import { BOOKS } from "../src/books.ts";
 
+const WIDTH = 2550;
+const LEVELS = [0, 85, 170, 255];
+
 const [source, target] = process.argv.slice(2);
 if (!source || !target) throw new Error("usage: convert-pages.ts <jpeg-dir> <png-dir>");
 
-const toPng = (input: string, output: string) =>
-  sharp(input)
-    .grayscale()
-    .linear(255 / 175, (-40 * 255) / 175)
-    .png({ palette: true, colours: 4, compressionLevel: 9, effort: 10, dither: 0 })
+const level = (value: number) => LEVELS[Math.min(LEVELS.length - 1, Math.max(0, Math.round(((value - 40) / 175) * (LEVELS.length - 1))))];
+
+async function toPng(input: string, output: string) {
+  const { data, info } = await sharp(input).grayscale().resize(WIDTH, null, { kernel: "lanczos3" }).raw().toBuffer({ resolveWithObject: true });
+  for (let i = 0; i < data.length; i++) data[i] = level(data[i]);
+  await sharp(data, { raw: { width: info.width, height: info.height, channels: 1 } })
+    .png({ palette: true, colours: LEVELS.length, compressionLevel: 9, dither: 0 })
     .toFile(output);
+}
 
 const jobs: [string, string][] = [];
 for (const book of BOOKS) {
