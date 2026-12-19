@@ -7,7 +7,9 @@ import { DISPLAY_MODES, settings, type DisplayMode } from "./settings";
 const PRELOAD = 2;
 const MODE_LABELS: Record<DisplayMode, string> = { fit: "Fit Page", fill: "Fill Width", spread: "Two Pages" };
 
-export function viewer(catalog: Catalog, chart: Chart, startPage: number, close: () => void, switchTo: (chart: Chart) => void) {
+type Actions = { close: () => void; switchTo: (chart: Chart) => void; shuffle: () => void };
+
+export function viewer(catalog: Catalog, chart: Chart, startPage: number, { close, switchTo, shuffle }: Actions) {
   const { book } = chart;
   let current = startPage;
 
@@ -19,6 +21,7 @@ export function viewer(catalog: Catalog, chart: Chart, startPage: number, close:
   const star = h("button", { className: "star", ariaLabel: "Favourite" });
   const back = h("button", { className: "back", ariaLabel: "Back" }, icon("back"));
   const display = h("button", { className: "display", ariaLabel: "Display" });
+  const random = h("button", { className: "random", ariaLabel: "Random song", onclick: shuffle }, icon("shuffle"));
 
   const others = chart.song.charts.filter((other) => other !== chart);
   const booksMenu = menu(others.map((other) => ({ label: other.book.name, select: () => switchTo(other) })));
@@ -33,7 +36,7 @@ export function viewer(catalog: Catalog, chart: Chart, startPage: number, close:
     { className: "bar" },
     back,
     h("div", { className: "heading" }, title, subtitle),
-    h("div", { className: "actions" }, switcher, display, star),
+    h("div", { className: "actions" }, random, switcher, display, star),
     booksMenu,
     displayMenu,
   );
