@@ -1,16 +1,16 @@
 import { BOOKS, type Book } from "./books";
 import { styleById, type Style } from "./styles";
 
-export type Chart = { song: Song; book: Book; page: number; end: number };
-export type Song = { slug: string; title: string; words: string[]; charts: Chart[]; style: Style; blues: boolean; rank: number };
+export type Scan = { song: Song; book: Book; page: number; end: number };
+export type Song = { slug: string; title: string; words: string[]; scans: Scan[]; style: Style; blues: boolean; rank: number };
 export type Catalog = {
   songs: Song[];
   song(slug: string): Song | undefined;
-  chart(bookId: string, page: number): Chart | undefined;
-  chartAt(book: Book, page: number): Chart | undefined;
+  scan(bookId: string, page: number): Scan | undefined;
+  scanAt(book: Book, page: number): Scan | undefined;
 };
 
-const MAX_CHART_PAGES = 6;
+const MAX_SCAN_PAGES = 6;
 
 export async function loadCatalog(): Promise<Catalog> {
   const [{ default: index }, { default: details }] = await Promise.all([
@@ -27,7 +27,7 @@ function buildCatalog(index: string, details: string): Catalog {
       .map(([slug, style, blues, rank]) => [slug, { style: styleById(style), blues: blues === "1", rank: Number(rank) }]),
   );
   const songs = new Map<string, Song>();
-  const byBook = new Map<string, Chart[]>(BOOKS.map((book) => [book.id, []]));
+  const byBook = new Map<string, Scan[]>(BOOKS.map((book) => [book.id, []]));
 
   for (const [title, bookId, page] of parseCsv(index).slice(1)) {
     const book = BOOKS.find((b) => b.id === bookId);
@@ -35,27 +35,27 @@ function buildCatalog(index: string, details: string): Catalog {
     const slug = slugify(title);
     const detail = songDetails.get(slug);
     if (!detail?.style) throw new Error(`No details for ${slug}`);
-    const song = songs.get(slug) ?? { slug, title, words: normalize(title).split(" "), charts: [], ...detail, style: detail.style };
+    const song = songs.get(slug) ?? { slug, title, words: normalize(title).split(" "), scans: [], ...detail, style: detail.style };
     songs.set(slug, song);
-    const chart = { song, book, page: Number(page), end: book.pages };
-    song.charts.push(chart);
-    byBook.get(book.id)!.push(chart);
+    const scan = { song, book, page: Number(page), end: book.pages };
+    song.scans.push(scan);
+    byBook.get(book.id)!.push(scan);
   }
 
-  for (const [, charts] of byBook) {
-    charts.sort((a, b) => a.page - b.page);
-    charts.forEach((chart) => {
-      const next = charts.find((other) => other.page > chart.page);
-      chart.end = Math.min(next ? next.page - 1 : chart.book.pages, chart.page + MAX_CHART_PAGES - 1);
+  for (const [, scans] of byBook) {
+    scans.sort((a, b) => a.page - b.page);
+    scans.forEach((scan) => {
+      const next = scans.find((other) => other.page > scan.page);
+      scan.end = Math.min(next ? next.page - 1 : scan.book.pages, scan.page + MAX_SCAN_PAGES - 1);
     });
   }
-  for (const song of songs.values()) song.charts.sort((a, b) => BOOKS.indexOf(a.book) - BOOKS.indexOf(b.book));
+  for (const song of songs.values()) song.scans.sort((a, b) => BOOKS.indexOf(a.book) - BOOKS.indexOf(b.book));
 
   return {
     songs: [...songs.values()].sort((a, b) => a.rank - b.rank),
     song: (slug) => songs.get(slug),
-    chart: (bookId, page) => byBook.get(bookId)?.find((chart) => chart.page === page),
-    chartAt: (book, page) => byBook.get(book.id)!.findLast((chart) => chart.page <= page),
+    scan: (bookId, page) => byBook.get(bookId)?.find((scan) => scan.page === page),
+    scanAt: (book, page) => byBook.get(book.id)!.findLast((scan) => scan.page <= page),
   };
 }
 

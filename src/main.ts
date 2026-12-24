@@ -1,76 +1,96 @@
 import "./styles.css";
 import { checkAuth, signIn } from "./auth";
-import { loadCatalog, type Catalog, type Chart, type Song } from "./catalog";
+import { loadCatalog, type Catalog, type Song } from "./catalog";
+import { chartsReady, hasChart, onCharted, refreshCharted } from "./charts";
+import { cleanChart } from "./clean";
 import { h, icon } from "./dom";
 import { home } from "./home";
-import { importFirstLibrary, library, placeOf } from "./library";
+import { CHART, importFirstLibrary, library, placeOf, remember, type Opened } from "./library";
 import { registerOffline, saveFavourites } from "./offline";
+import { pager } from "./pager";
 import { persistStorage } from "./storage";
+import { toast } from "./toast";
 import { viewer } from "./viewer";
 
 const app = document.getElementById("app")!;
 
-const chartUrl = (chart: Chart) => `/s/${chart.song.slug}/${chart.book.id}`;
+type View = { song: Song; opened: Opened };
+type Visit = { page?: number; inApp?: boolean };
 
-function route(catalog: Catalog, path: string): Chart | undefined {
-  const [, kind, slug, bookId] = path.split("/");
-  if (kind !== "s") return undefined;
-  const song = catalog.song(slug);
+const visit = () => (history.state ?? {}) as Visit;
+
+function urlOf({ song, opened }: View) {
+  const version = opened.chart ? [CHART, opened.variation] : [opened.scan.book.id];
+  return ["/s", song.slug, ...version.filter(Boolean)].join("/");
+}
+
+function viewAt(catalog: Catalog, path: string): View | undefined {
+  const [, kind, slug, version, variation] = path.split("/");
+  const song = kind === "s" ? catalog.song(slug) : undefined;
   if (!song) return undefined;
-  if (bookId) return song.charts.find((chart) => chart.book.id === bookId);
-  return placeOf(song).chart;
+  const place = placeOf(song);
+  if (version === CHART && hasChart(song)) return { song, opened: { chart: true, variation } };
+  if (!version || version === CHART) return { song, opened: place };
+  const scan = song.scans.find(({ book }) => book.id === version);
+  if (!scan) return undefined;
+  const page = visit().page ?? (!place.chart && place.scan === scan ? place.page : scan.page);
+  return { song, opened: { chart: false, scan, page } };
 }
 
 function start(catalog: Catalog) {
   importFirstLibrary(catalog);
-  let open: ReturnType<typeof viewer> | null = null;
+  let current: ReturnType<typeof viewer> | undefined;
 
-  const render = () => {
-    const previous = open;
-    open = null;
-    const chart = route(catalog, location.pathname);
-    previous?.destroy(!chart);
-    if (!chart) {
+  function render() {
+    const previous = current;
+    current = undefined;
+    const view = viewAt(catalog, location.pathname);
+    previous?.destroy(!view);
+    if (!view) {
       if (location.pathname !== "/") history.replaceState(null, "", "/");
       return;
     }
-    const place = placeOf(chart.song);
-    const page = (history.state as { page?: number } | null)?.page ?? (place.chart === chart ? place.page : chart.page);
-    open = viewer(catalog, chart, page, {
+    const { song, opened } = view;
+    current = viewer({
+      song,
+      opened,
+      makeStage: opened.chart ? cleanChart(song, opened.variation) : pager(catalog, opened.scan, opened.page),
+      open: (other) => navigate({ song, opened: other }, true),
+      moved(to) {
+        remember(song, to);
+        history.replaceState({ ...visit(), page: to.chart ? undefined : to.page }, "", urlOf({ song, opened: to }));
+      },
       close,
-      switchTo: (other) => navigate(other, other.page, true),
-      shuffle: () => {
-        const song = homeView.random(chart.song);
-        if (song) openSong(song, true);
+      shuffle() {
+        const next = homeView.random(song);
+        if (next) navigate({ song: next, opened: placeOf(next) }, true);
       },
     });
-    if (!previous) open.element.classList.add("entering");
-    app.append(open.element);
-  };
+    if (!previous) current.element.classList.add("entering");
+    app.append(current.element);
+  }
 
-  const navigate = (chart: Chart, page = chart.page, replace = false) => {
-    const state = { page, inApp: true };
-    if (replace) history.replaceState(state, "", chartUrl(chart));
-    else history.pushState(state, "", chartUrl(chart));
+  function navigate(view: View, replace = false) {
+    const state: Visit = { page: view.opened.chart ? undefined : view.opened.page, inApp: true };
+    history[replace ? "replaceState" : "pushState"](state, "", urlOf(view));
     render();
-  };
+  }
 
-  const close = () => {
-    if ((history.state as { inApp?: boolean } | null)?.inApp) history.back();
-    else history.replaceState(null, "", "/"), render();
-  };
+  function close() {
+    if (visit().inApp) return history.back();
+    history.replaceState(null, "", "/");
+    render();
+  }
 
-  const openSong = (song: Song, replace = false) => {
-    const { chart, page } = placeOf(song);
-    navigate(chart, page, replace);
-  };
-  const homeView = home(catalog, (song) => openSong(song));
+  const homeView = home(catalog, (song) => navigate({ song, opened: placeOf(song) }));
   app.replaceChildren(homeView.element);
   window.addEventListener("popstate", render);
   render();
 
-  library.subscribe(() => saveFavourites(catalog));
-  saveFavourites(catalog);
+  const save = () => void saveFavourites(catalog).catch((error) => console.error("A favourite is not saved offline", error));
+  library.subscribe(save);
+  onCharted(save);
+  save();
 }
 
 function login(onSuccess: () => void) {
@@ -94,21 +114,19 @@ function login(onSuccess: () => void) {
   input.focus();
 }
 
-window.addEventListener("storage-failed", () => {
-  const toast = h("div", { className: "toast" }, "This device did not save your change");
-  document.body.append(toast);
-  setTimeout(() => toast.remove(), 4000);
-});
+window.addEventListener("storage-failed", () => toast("This device did not save your change"));
 
 async function boot() {
   const [state, catalog] = await Promise.all([checkAuth(), loadCatalog()]);
-  const run = () => {
+  const run = async () => {
+    await chartsReady();
     start(catalog);
-    persistStorage();
+    void persistStorage();
+    refreshCharted().catch((error) => console.error("The list of clean charts is not updated", error));
     registerOffline().catch((error) => console.error("Offline mode is not available", error));
   };
   if (state === "locked") login(run);
-  else run();
+  else await run();
 }
 
-boot();
+void boot();

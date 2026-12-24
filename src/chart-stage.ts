@@ -1,0 +1,316 @@
+import { GROOVES, grooveFor } from "./band/grooves";
+import { createPlayer, type Session } from "./band/player";
+import { soundFiles, soundPath } from "./band/sampler";
+import { BOOKS } from "./books";
+import type { Song } from "./catalog";
+import { removeVariation, saveVariation, type SongChart } from "./charts";
+import { h, icon } from "./dom";
+import { editor } from "./editor";
+import { meters, type Chart, type ChordEvent } from "./music/chart";
+import { spansOf } from "./music/timeline";
+import { intervalTo, transposeChart } from "./music/transpose";
+import { applyChanges, transposeChanges, type Variation } from "./music/variation";
+import { scanImage } from "./pager";
+import { analysisPanel, bandPanel, keyPanel, minorOf, prettyKey } from "./panels";
+import { bandSettings, practice, practiceOf, setPractice, SHEET_MODES, sheetSettings, type SheetMode } from "./settings";
+import { annotate } from "./sheet/annotate";
+import { read, type Reading } from "./sheet/engrave";
+import { printToFit, printToWidth, type Print } from "./sheet/fit";
+import { toSvg } from "./sheet/paint";
+import type { MakeStage } from "./stage";
+import { toast } from "./toast";
+
+const MODES: Record<SheetMode, string> = { fit: "Fit Page", fill: "Fill Width", compare: "With Scan" };
+const FULL_VOLUME = 0.8;
+const SAVE_DELAY = 500;
+const RETRY_DELAY = 8000;
+
+const grooveOf = (song: Song) => GROOVES.find(({ id }) => id === practiceOf(song.slug).groove) ?? grooveFor(song.style.id);
+
+export const soundsOf = (song: Song) => soundFiles(grooveOf(song), bandSettings.get().sound).map(soundPath);
+
+export const chartStage = (song: Song, file: SongChart, startVariation: string | undefined, host: { element: HTMLElement; footer: HTMLElement }): MakeStage => ({ refresh, popovers, moved }) => {
+  let variations = file.variations;
+  let chosen = variations.find(({ id }) => id === startVariation)?.id;
+  let editing: ReturnType<typeof editor> | undefined;
+  let selected = { bar: file.chart.bars.findIndex(({ pickup }) => !pickup), index: 0 };
+  let playing: number | undefined;
+  let chart: Chart;
+  let reading: Reading;
+  let print: Print;
+
+  const ink = h("div", { className: "ink" });
+  const playhead = h("div", { className: "playhead", hidden: true });
+  const selection = h("div", { className: "selection", hidden: true });
+  const paper = h("div", { className: "paper" }, playhead, selection, ink);
+  const pane = h("div", { className: "pane" }, paper);
+  const scans = h("div", { className: "scans" });
+  host.element.replaceChildren(pane, scans);
+
+  const { source } = file.chart;
+  const sourceBook = BOOKS.find(({ id }) => id === source.book)!;
+  const sourceEnd = song.scans.find(({ book, page }) => book === sourceBook && page === source.page)?.end ?? source.page;
+  const images = Array.from({ length: Math.min(2, sourceEnd - source.page + 1) }, (_, at) => scanImage(sourceBook, source.page + at));
+  scans.append(...images.map(({ element }) => element));
+
+  const variation = () => variations.find(({ id }) => id === chosen);
+  const key = () => practiceOf(song.slug).key ?? file.chart.key;
+  const tempo = () => practiceOf(song.slug).tempo ?? file.chart.tempo;
+  const groove = () => grooveOf(song);
+
+  function session(): Session {
+    const { sound, bassOn, drumsOn, bass, drums, adventure, choruses } = bandSettings.get();
+    return { chart, groove: groove(), tempo: tempo(), adventure, choruses: choruses || Infinity, bass: sound, volumes: { bass: bassOn ? bass / FULL_VOLUME : 0, drums: drumsOn ? drums / FULL_VOLUME : 0 } };
+  }
+
+  function compose() {
+    chart = transposeChart(applyChanges(file.chart, variation()?.chords ?? {}), key());
+    reading = read(chart);
+    draw();
+    void player.change(session()).catch(soundsFailed);
+  }
+
+  function draw() {
+    const { mode, functions, tones } = sheetSettings.get();
+    host.element.dataset.mode = mode;
+    if (mode === "compare") images.forEach(({ load }) => load());
+    const size = { width: pane.clientWidth, height: pane.clientHeight };
+    if (!size.width || !size.height) return;
+    const marks = annotate(chart);
+    const annotations = { ...(tones && { notes: marks.notes }), ...(functions && { chords: marks.chords, links: marks.links }) };
+    print = mode === "fill" ? printToWidth(reading, size.width, annotations) : printToFit(reading, size, annotations);
+    const { page, space, margin } = print;
+    ink.innerHTML = toSvg(page, margin);
+    paper.style.width = `${(page.width + margin.x * 2) * space}px`;
+    paper.style.height = `${(page.height + margin.y * 2) * space}px`;
+    point();
+  }
+
+  const placeOver = (element: HTMLElement, bar: number | undefined, above: number, below: number) => {
+    const box = bar === undefined ? undefined : print.page.bars.get(bar);
+    element.hidden = !box;
+    if (!box) return;
+    const { space, margin } = print;
+    const [left, top] = [(box.left + margin.x) * space, (box.top + margin.y - above) * space];
+    Object.assign(element.style, { transform: `translate(${left}px, ${top}px)`, width: `${(box.right - box.left) * space}px`, height: `${(box.bottom - box.top + above + below) * space}px` });
+  };
+
+  function point() {
+    if (!print) return;
+    placeOver(playhead, playing, 1, 1);
+    placeOver(selection, editing ? selected.bar : undefined, 5.2, 1.4);
+  }
+
+  function follow(bar: number | undefined) {
+    const box = bar === undefined ? undefined : print.page.bars.get(bar);
+    if (!box || pane.scrollHeight <= pane.clientHeight + 4) return;
+    const top = (box.top + print.margin.y) * print.space;
+    if (top - pane.scrollTop < 60 || top - pane.scrollTop > pane.clientHeight * 0.6) pane.scrollTo({ top: top - pane.clientHeight * 0.22, behavior: "smooth" });
+  }
+
+  let awake: WakeLockSentinel | undefined;
+  const stayAwake = async (on: boolean) => {
+    await awake?.release().catch(() => undefined);
+    awake = on ? await navigator.wakeLock?.request("screen").catch(() => undefined) : undefined;
+  };
+  const soundsFailed = (error: unknown) => {
+    console.error(error);
+    toast("The sounds did not load. Check your connection.");
+  };
+  const player = createPlayer({
+    state(state) {
+      play.classList.toggle("busy", state === "loading");
+      play.replaceChildren(icon(state === "stopped" ? "play" : "stop"));
+      play.ariaLabel = state === "stopped" ? "Play" : "Stop";
+      void stayAwake(state === "playing");
+    },
+    bar(bar) {
+      playing = bar;
+      point();
+      follow(bar);
+    },
+  });
+
+  const play = h("button", { className: "play", ariaLabel: "Play" }, icon("play"));
+  play.onclick = () => (play.ariaLabel === "Stop" ? player.stop() : void player.start(session()).catch(soundsFailed));
+  const band = h("button", { className: "band", ariaLabel: "Band" });
+  const keys = h("button", { className: "key", ariaLabel: "Key" });
+  const analysis = h("button", { className: "analysis", ariaLabel: "Analysis" }, icon("analysis"));
+  const pencil = h("button", { className: "pencil", ariaLabel: "Edit chords", onclick: () => (chosen ? edit() : create()) }, icon("edit"));
+  const bandMenu = h("div", { className: "menu up left panel" });
+  const keyMenu = h("div", { className: "menu up panel" });
+  const analysisMenu = h("div", { className: "menu up panel" });
+  popovers.attach(band, bandMenu, () => bandMenu.replaceChildren(...bandPanel({
+    tempo: tempo(), groove: groove().id,
+    setTempo: (value) => setPractice(song.slug, { tempo: value }),
+    setGroove: (value) => setPractice(song.slug, { groove: value }),
+  })));
+  popovers.attach(keys, keyMenu, () => keyMenu.replaceChildren(keyPanel(file.chart.key, key(), (value) => {
+    popovers.close();
+    setPractice(song.slug, { key: value });
+  })));
+  popovers.attach(analysis, analysisMenu, () => analysisMenu.replaceChildren(...analysisPanel()));
+  const tools = [play, band, h("span", { className: "gap" }), keys, analysis, pencil, bandMenu, keyMenu, analysisMenu];
+
+  function label() {
+    const { functions, tones } = sheetSettings.get();
+    band.replaceChildren(h("span", {}, groove().name), h("small", {}, `♩ = ${tempo()}`));
+    keys.replaceChildren(h("span", {}, prettyKey(key())), h("small", {}, minorOf(key())));
+    keys.classList.toggle("on", key() !== file.chart.key);
+    analysis.classList.toggle("on", functions || tones);
+    refresh();
+  }
+
+  let saving = 0;
+  let unsaved: Variation | undefined;
+  async function save() {
+    clearTimeout(saving);
+    const sent = unsaved;
+    if (!sent) return;
+    unsaved = undefined;
+    try {
+      await saveVariation(song.slug, sent);
+    } catch (error) {
+      console.error(error);
+      unsaved ??= sent;
+      toast("Your change is not saved yet. Check your connection.");
+      saving = window.setTimeout(save, RETRY_DELAY);
+    }
+  }
+
+  function update(change: Partial<Variation>) {
+    const next = { ...variation()!, ...change };
+    variations = variations.map((each) => (each.id === next.id ? next : each));
+    unsaved = next;
+    clearTimeout(saving);
+    saving = window.setTimeout(save, SAVE_DELAY);
+  }
+
+  function choose(id: string | undefined) {
+    void save();
+    chosen = id;
+    finish();
+    moved({ chart: true, variation: id });
+    compose();
+    label();
+  }
+
+  function create() {
+    const names = new Set(variations.map(({ name }) => name));
+    let number = 1;
+    while (names.has(`Variation ${number}`)) number++;
+    const made: Variation = { id: crypto.randomUUID(), name: `Variation ${number}`, chords: { ...variation()?.chords } };
+    variations = [...variations, made];
+    choose(made.id);
+    update({});
+    edit();
+  }
+
+  function edit() {
+    popovers.close();
+    editing = editor(variation()!.name, {
+      change(bar: number, chords: ChordEvent[]) {
+        const home = transposeChanges({ [bar]: chords }, intervalTo(key(), file.chart.key));
+        update({ chords: { ...variation()!.chords, ...home } });
+        compose();
+      },
+      reset(bar) {
+        const { [bar]: _, ...others } = variation()!.chords;
+        update({ chords: others });
+        compose();
+        select(bar, 0);
+      },
+      select,
+      rename(name) {
+        update({ name });
+        refresh();
+      },
+      remove() {
+        const gone = variation()!;
+        if (!confirm(`Delete “${gone.name}”?`)) return;
+        clearTimeout(saving);
+        unsaved = undefined;
+        variations = variations.filter(({ id }) => id !== gone.id);
+        choose(undefined);
+        removeVariation(song.slug, gone.id).catch(() => toast("The variation is not deleted. Check your connection."));
+      },
+      done: finish,
+    });
+    host.footer.replaceChildren(editing.element);
+    host.element.classList.add("editing");
+    select(selected.bar, 0);
+  }
+
+  function finish() {
+    editing = undefined;
+    host.element.classList.remove("editing");
+    host.footer.replaceChildren(...tools);
+    point();
+    void save();
+  }
+
+  function select(bar: number, index: number) {
+    selected = { bar, index };
+    editing?.show({ chart, bar, index, isChanged: variation()!.chords[bar] !== undefined });
+    point();
+  }
+
+  pane.addEventListener("click", (event) => {
+    if (!editing) return;
+    const { left, top } = paper.getBoundingClientRect();
+    const { space, margin, page } = print;
+    const [x, y] = [(event.clientX - left) / space - margin.x, (event.clientY - top) / space - margin.y];
+    const near = [...page.bars].filter(([bar, box]) => !chart.bars[bar].pickup && x >= box.left && x <= box.right && y > box.top - 7 && y < box.bottom + 5);
+    const [bar, box] = near.sort(([, a], [, b]) => Math.abs(y - a.top) - Math.abs(y - b.top))[0] ?? [];
+    if (bar === undefined || !box) return;
+    const tick = ((x - box.left) / (box.right - box.left)) * meters(chart)[bar].ticks;
+    select(bar, Math.max(0, spansOf(chart)[bar].findLastIndex(({ at }) => at <= tick)));
+  });
+
+  const resized = new ResizeObserver(() => draw());
+  const leave = () => void save();
+  const unsubscribe = [
+    sheetSettings.subscribe(() => (draw(), label())),
+    bandSettings.subscribe(() => void player.change(session()).catch(soundsFailed)),
+    practice.subscribe(() => {
+      if (key() === chart.key) void player.change(session()).catch(soundsFailed);
+      else compose();
+      label();
+    }),
+  ];
+
+  host.footer.replaceChildren(...tools);
+  compose();
+  label();
+  resized.observe(pane);
+  window.addEventListener("pagehide", leave);
+
+  return {
+    element: host.element,
+    footer: host.footer,
+    heading: () => ({ title: song.title, subtitle: variation()?.name ?? "Clean Chart" }),
+    display() {
+      const { mode } = sheetSettings.get();
+      return { icon: mode, items: SHEET_MODES.map((option) => ({ label: MODES[option], leading: icon(option), checked: option === mode, select: () => sheetSettings.update((state) => ({ ...state, mode: option })) })) };
+    },
+    versions: () => [
+      { label: "Clean Chart", leading: icon("chart"), checked: !chosen, select: () => choose(undefined) },
+      ...variations.map(({ id, name }) => ({ label: name, leading: icon("edit"), checked: id === chosen, select: () => choose(id) })),
+      { label: "New Variation", leading: icon("plus"), select: create },
+    ],
+    advance(direction) {
+      const room = direction > 0 ? pane.scrollHeight - pane.clientHeight - pane.scrollTop : pane.scrollTop;
+      if (room <= 4) return false;
+      pane.scrollBy({ top: direction * pane.clientHeight * 0.85, behavior: "smooth" });
+      return true;
+    },
+    isEditing: () => editing !== undefined,
+    destroy() {
+      player.stop();
+      resized.disconnect();
+      unsubscribe.forEach((off) => off());
+      window.removeEventListener("pagehide", leave);
+      void save();
+    },
+  };
+};
