@@ -12,7 +12,7 @@ const pretty = (text: string) => text.replace(/b/g, "♭").replace(/#/g, "♯");
 const suffix = (body: string) =>
   pretty(
     body
-      .replace("mMaj7", "-(maj7)")
+      .replace(/mMaj(\d)/, "-(maj$1)")
       .replace(/^m(?!aj)/, "-")
       .replace("dim", "o")
       .replace("aug", "+")
