@@ -1,0 +1,48 @@
+import type { Bar, Chart, ChordEvent } from "./chart.ts";
+import { meters } from "./chart.ts";
+import { parseChord, transposeSymbol } from "./chord.ts";
+import { TICKS } from "./duration.ts";
+import type { Interval } from "./pitch.ts";
+import { spansOf } from "./timeline.ts";
+
+export type Changes = Record<string, ChordEvent[]>;
+export type Variation = { id: string; name: string; chords: Changes };
+
+export function applyChanges(chart: Chart, changes: Changes): Chart {
+  const spans = spansOf(chart);
+  const bars = chart.bars.map((bar, index): Bar => {
+    const changed = changes[index];
+    if (changed) return { ...bar, chords: changed };
+    const [first] = spans[index];
+    return changes[index - 1] && first?.continued ? { ...bar, chords: [{ beat: 1, symbol: first.symbol }, ...(bar.chords ?? [])] } : bar;
+  });
+  return { ...chart, bars };
+}
+
+export const chordsIn = (chart: Chart, bar: number): ChordEvent[] =>
+  spansOf(chart)[bar].map(({ at, symbol, optional }) => ({ beat: at / TICKS + 1, symbol, ...(optional && { optional }) }));
+
+export const transposeChanges = (changes: Changes, interval: Interval): Changes =>
+  Object.fromEntries(Object.entries(changes).map(([bar, chords]) => [bar, chords.map((chord) => ({ ...chord, symbol: transposeSymbol(chord.symbol, interval) }))]));
+
+const NAME_LIMIT = 60;
+
+export function problemsInVariation(chart: Chart, { name, chords }: Omit<Variation, "id">): string[] {
+  if (typeof name !== "string" || !name.trim() || name.length > NAME_LIMIT) return [`the name must have 1 to ${NAME_LIMIT} characters`];
+  if (typeof chords !== "object" || chords === null || Array.isArray(chords)) return ["the chords must be grouped by bar"];
+  const timing = meters(chart);
+  return Object.entries(chords).flatMap(([bar, events]) => {
+    const meter = timing[Number(bar)];
+    if (!meter) return [`bar ${bar} does not exist`];
+    if (!Array.isArray(events) || events.length === 0) return [`bar ${bar} needs a chord`];
+    return events.flatMap(({ beat, symbol }, at) => {
+      if (typeof beat !== "number" || (at === 0 ? beat !== 1 : !(beat > events[at - 1].beat)) || (beat - 1) * TICKS >= meter.ticks) return [`bar ${bar}: the beats must start at 1, rise and stay in the bar`];
+      try {
+        parseChord(symbol);
+        return [];
+      } catch (error) {
+        return [`bar ${bar}: ${(error as Error).message}`];
+      }
+    });
+  });
+}

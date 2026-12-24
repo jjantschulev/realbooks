@@ -5,5 +5,5 @@ const shards = Math.min(8, Math.max(1, availableParallelism() - 2));
 const run = (files: string[], shard: string) =>
   new Promise<number>((done) => spawn(process.execPath, ["--test", "--test-reporter=dot", ...files], { stdio: "inherit", env: { ...process.env, SHARD: shard } }).on("close", (code) => done(code ?? 1)));
 
-const codes = await Promise.all([run(["test/music.test.ts", "test/analysis.test.ts", "test/band.test.ts"], "0/1"), ...Array.from({ length: shards }, (_, at) => run(["test/sheet.test.ts"], `${at}/${shards}`))]);
+const codes = await Promise.all([run(["test/music.test.ts", "test/analysis.test.ts", "test/band.test.ts", "test/reharm.test.ts"], "0/1"), ...Array.from({ length: shards }, (_, at) => run(["test/sheet.test.ts"], `${at}/${shards}`))]);
 process.exit(Math.max(...codes));
