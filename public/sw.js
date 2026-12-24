@@ -1,4 +1,4 @@
-const SHELL = "shell-v1";
+const SHELL = "shell-v2";
 const PAGES = "pages-v2";
 const DATA = "data-v1";
 const SOUNDS = "sounds-v1";
