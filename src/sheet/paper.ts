@@ -99,7 +99,7 @@ function sideBySide(starts: Start[]): Start {
 function signsStart({ key, from, time }: Signs, before: number): Start[] {
   const keys = key ? keyStart(key, from) : NOTHING;
   const marked = keys !== NOTHING;
-  return [...(marked ? [gap(before), keys] : []), ...(time ? [...(marked ? [gap(TIME_GAP)] : []), timeStart(time)] : [])];
+  return [...(marked ? [gap(before), keys] : []), ...(time ? [gap(marked ? TIME_GAP : before), timeStart(time)] : [])];
 }
 
 const CLEAR = 0.55;

@@ -29,11 +29,22 @@ export const STRESS: Chart = {
   ],
 };
 
+const CROWDED: Chart = {
+  ...STRESS, song: "crowded",
+  bars: [
+    { section: "A", chords: [{ beat: 1, symbol: "Db6" }], notes: run("r:8 Ab3:8 Db4:8 Bb4:8 Ab4:8 F4:8 Eb4:16t F4:16t Eb4:16t Db4:8") },
+    { chords: [{ beat: 1, symbol: "Ab7" }], notes: run("E4:8 F4:8 E4:8 Eb4:8 B4:8 A4:8 Ab4:8 G4:8") },
+    { repeat: "start", time: "4/4", notes: run("A4:h. Db4:8 Ab4:8"), chords: [{ beat: 1, symbol: "Db6" }] },
+    { repeat: "end", notes: run("D5:w") },
+    { barline: "final", text: "Vamp and fade after solos", notes: run("r:w") },
+  ],
+};
+
 const WORDS = Array.from({ length: 40 }, () => "Through some-bod-y's strength I won-der why a\nmoon-light breathes and a-round us").join("\n");
 
 const local = existsSync("data/charts") ? readdirSync("data/charts") : [];
 const [shard, shards] = (process.env.SHARD ?? "0/1").split("/").map(Number);
-const charts: Chart[] = [STRESS, ...local.map((file) => JSON.parse(readFileSync(`data/charts/${file}`, "utf8")))].filter((_, at) => at % shards === shard);
+const charts: Chart[] = [STRESS, CROWDED, ...local.map((file) => JSON.parse(readFileSync(`data/charts/${file}`, "utf8")))].filter((_, at) => at % shards === shard);
 const WIDTHS = [58, 78, 100, 135];
 
 for (const chart of charts) {
