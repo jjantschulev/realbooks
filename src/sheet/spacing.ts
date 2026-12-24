@@ -19,19 +19,17 @@ export const graceWidth = (item: Item) =>
 export const parenWidth = 0.75;
 
 export const leftOf = (item: Item) => accidentalWidth(item.accidental) + graceWidth(item) + (item.optional ? parenWidth : 0);
-export function rightOf(item: Item): number {
-  const symbol = glyph(symbolOf(item)).right;
+export function tailOf(item: Item): number {
   const flagged = item.kind === "note" && !item.beam && item.up && ["8", "16", "32"].includes(item.length.base);
   const dots = item.length.dots ? 0.3 + item.length.dots * 0.55 : 0;
-  return symbol + Math.max(dots, flagged ? 1 : 0) + (item.optional ? parenWidth : 0);
+  return Math.max(dots, flagged ? 1 : 0);
 }
-
-export const REPEAT_SIGN = 2.4;
+export const rightOf = (item: Item) => glyph(symbolOf(item)).right + tailOf(item) + (item.optional ? parenWidth : 0);
 
 export type Spacing = { minimum: number; comfortable: number; place: (width: number) => Map<number, number> };
 
 export function spaceOut(measure: Measure): Spacing {
-  const { items, chords, meter, repeatsChord } = measure;
+  const { items, chords, meter } = measure;
   const ticks = [...new Set([...items.map(({ tick }) => tick), ...chords.map(({ tick }) => tick), 0])].sort((a, b) => a - b);
   const stops = [...ticks, meter.ticks];
   const columnOf = new Map(stops.map((tick, column) => [tick, column]));
@@ -42,11 +40,10 @@ export function spaceOut(measure: Measure): Spacing {
     const next = items[at + 1];
     needs.push({ from: columnOf.get(item.tick)!, to: next ? columnOf.get(next.tick)! : stops.length - 1, distance: rightOf(item) + NOTE_GAP + (next ? leftOf(next) : 0) });
   });
-  chords.forEach(({ tick, symbol, optional }, at) => {
+  chords.forEach(({ tick, symbol, parens }, at) => {
     const next = chords[at + 1];
-    needs.push({ from: columnOf.get(tick)!, to: next ? columnOf.get(next.tick)! : stops.length - 1, distance: chordWidth(symbol, optional) + (next ? CHORD_GAP : 0) });
+    needs.push({ from: columnOf.get(tick)!, to: next ? columnOf.get(next.tick)! : stops.length - 1, distance: chordWidth(symbol, parens) + (next ? CHORD_GAP : CHORD_GAP / 2) });
   });
-  if (repeatsChord) needs.push({ from: 0, to: stops.length - 1, distance: REPEAT_SIGN });
   needs.sort((a, b) => a.to - a.from - (b.to - b.from));
 
   const natural = stops.slice(1).map((stop, at) => QUARTER * Math.sqrt((stop - stops[at]) / TICKS));
