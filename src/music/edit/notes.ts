@@ -1,11 +1,12 @@
 import { eventsIn, isNote, lengthOf, meters, type Chart, type Event, type Note } from "../chart.ts";
-import { parseDuration, tripletGroups } from "../duration.ts";
+import { parseDuration, squeezed, ticksOf, tupletGroups, type Tuplet } from "../duration.ts";
 import { emptyBar, grown, isPast, moved, withBar, type Place, type Written } from "./place.ts";
-import { restsBetween, spelled, tripletRests, tripletToken } from "./lengths.ts";
+import { restsBetween, spelled, tupletRests, tupletToken } from "./lengths.ts";
 import { tidy } from "./tidy.ts";
 
 type Range = { from: number; to: number };
-export type Sound = Range & { index: number; event: Event; triplet?: Range };
+type Group = Range & { count: Tuplet };
+export type Sound = Range & { index: number; event: Event; tuplet?: Group };
 export type Pitched = Omit<Note, "duration" | "tie">;
 
 export function soundsIn(notes: Event[]): Sound[] {
@@ -15,9 +16,9 @@ export function soundsIn(notes: Event[]): Sound[] {
     at += lengthOf([event]);
     return { index, from, to: at, event };
   });
-  for (const group of tripletGroups(notes.map(({ duration }) => duration))) {
-    const triplet = { from: sounds[group[0]].from, to: sounds[group.at(-1)!].to };
-    for (const index of group) sounds[index].triplet = triplet;
+  for (const { count, members } of tupletGroups(notes.map(({ duration }) => duration))) {
+    const tuplet = { count, from: sounds[members[0]].from, to: sounds[members.at(-1)!].to };
+    for (const index of members) sounds[index].tuplet = tuplet;
   }
   return sounds;
 }
@@ -55,8 +56,8 @@ function withPlainRests(notes: Event[], time: string): Event[] | undefined {
     open = undefined;
     return true;
   };
-  for (const { event, from, to, triplet } of soundsIn(notes)) {
-    if (!isNote(event) && !triplet) {
+  for (const { event, from, to, tuplet } of soundsIn(notes)) {
+    if (!isNote(event) && !tuplet) {
       open = { from: open?.from ?? from, to };
       continue;
     }
@@ -66,13 +67,13 @@ function withPlainRests(notes: Event[], time: string): Event[] | undefined {
   return close() ? result : undefined;
 }
 
-function overwrite(notes: Event[], time: string, { from, to }: Range, made: Event[], within?: Range): Event[] | undefined {
+function overwrite(notes: Event[], time: string, { from, to }: Range, made: Event[], within?: Group): Event[] | undefined {
   const sounds = soundsIn(notes);
-  const ends = sounds.filter((sound) => sound.from < to && sound.to > to).map((sound) => (within ? sound.to : Math.max(sound.to, sound.triplet?.to ?? 0)));
+  const ends = sounds.filter((sound) => sound.from < to && sound.to > to).map((sound) => (within ? sound.to : Math.max(sound.to, sound.tuplet?.to ?? 0)));
   const stop = Math.max(to, ...ends);
   const cut = sounds.find((sound) => sound.from < from && sound.to > from);
-  const shortened = !cut ? [] : isNote(cut.event) || within ? voiced(cut.event, spelled(from - cut.from, within !== undefined)) : restsBetween(cut.from, from, time);
-  const rest = stop === to ? [] : within ? tripletRests(stop - to, stop - to) : restsBetween(to, stop, time);
+  const shortened = !cut ? [] : isNote(cut.event) || within ? voiced(cut.event, spelled(from - cut.from, within?.count)) : restsBetween(cut.from, from, time);
+  const rest = stop === to ? [] : within ? tupletRests(within.count, stop - to) : restsBetween(to, stop, time);
   const before = sounds.filter((sound) => sound.to <= from).map(({ event }) => event);
   const after = sounds.filter((sound) => sound.from >= stop).map(({ event }) => event);
   const written = joined(before, shortened, made, rest, after);
@@ -83,19 +84,20 @@ const notesOf = (chart: Chart, bar: number) => chart.bars[bar].notes ?? emptyBar
 
 const put = (chart: Chart, bar: number, notes: Event[] | undefined): Chart | undefined => notes && withBar(chart, bar, { ...chart.bars[bar], notes });
 
-function writeInTriplet(chart: Chart, { bar, tick }: Place, triplet: Range, note: Pitched | undefined, ticks: number): Written | undefined {
-  const size = tripletToken(Math.min(ticks, triplet.to - tick));
+function writeInTuplet(chart: Chart, { bar, tick }: Place, tuplet: Group, note: Pitched | undefined, ticks: number): Written | undefined {
+  const size = tupletToken(tuplet.count, Math.min(ticks, tuplet.to - tick));
   if (!size) return undefined;
   const event: Event = note ? { ...note, duration: size.token } : { rest: true, duration: size.token };
-  const written = put(chart, bar, overwrite(notesOf(chart, bar), meters(chart)[bar].time, { from: tick, to: tick + size.ticks }, [event], triplet));
+  const written = put(chart, bar, overwrite(notesOf(chart, bar), meters(chart)[bar].time, { from: tick, to: tick + size.ticks }, [event], tuplet));
   return written && { chart: written, next: moved(written, { bar, tick }, size.ticks) };
 }
 
-function openTriplet(chart: Chart, { bar, tick }: Place, note: Pitched | undefined, duration: string, ticks: number): Written | undefined {
+function openTuplet(chart: Chart, { bar, tick }: Place, note: Pitched | undefined, duration: string, count: Tuplet): Written | undefined {
   const { time, ticks: room } = meters(chart)[bar];
-  if (tick + ticks * 3 > room) return undefined;
+  const ticks = ticksOf(duration);
+  if (tick + ticks * count > room) return undefined;
   const event: Event = note ? { ...note, duration } : { rest: true, duration };
-  const written = put(chart, bar, overwrite(notesOf(chart, bar), time, { from: tick, to: tick + ticks * 3 }, [event, ...tripletRests(ticks * 2, ticks)!]));
+  const written = put(chart, bar, overwrite(notesOf(chart, bar), time, { from: tick, to: tick + ticks * count }, [event, ...tupletRests(count, ticks * (count - 1), ticks)!]));
   return written && { chart: written, next: moved(written, { bar, tick }, ticks) };
 }
 
@@ -121,13 +123,13 @@ function writePlain(chart: Chart, place: Place, note: Pitched | undefined, durat
 
 export function writeNote(chart: Chart, place: Place, note: Pitched | undefined, duration: string): Written | undefined {
   const ready = grown(chart, place.bar + 1);
-  const { triplet: isTriplet, ticks } = parseDuration(duration)!;
-  const triplet = soundAt(ready, place)?.triplet;
-  const plain = isTriplet ? duration.slice(0, -1) : duration;
-  const inside = triplet && (isTriplet || place.tick > triplet.from);
+  const { tuplet: asked } = parseDuration(duration)!;
+  const tuplet = soundAt(ready, place)?.tuplet;
+  const plain = asked ? duration.slice(0, -1) : duration;
+  const inside = tuplet && (asked === tuplet.count || place.tick > tuplet.from);
   const written = inside
-    ? writeInTriplet(ready, place, triplet, note, isTriplet ? ticks : (ticks * 2) / 3)
-    : (isTriplet && openTriplet(ready, place, note, duration, ticks)) || writePlain(ready, place, note, plain, parseDuration(plain)!.ticks);
+    ? writeInTuplet(ready, place, tuplet, note, squeezed(ticksOf(plain), tuplet.count))
+    : (asked && openTuplet(ready, place, note, duration, asked)) || writePlain(ready, place, note, plain, ticksOf(plain));
   return written && { ...written, chart: tidy(written.chart) };
 }
 
@@ -195,15 +197,15 @@ export function eraseNote(chart: Chart, place: Place): Chart {
   const { bar } = place;
   const notes = chart.bars[bar].notes!;
   const { time } = meters(chart)[bar];
-  const { from, to, triplet } = sound;
+  const { from, to, tuplet } = sound;
   const isAlone = notes.every((event, index) => index === sound.index || !isNote(event));
   if (isAlone && !chart.bars[bar].pickup) {
     const { notes: _, ...blank } = chart.bars[bar];
     return tidy(withBar(chart, bar, blank));
   }
-  const goes = triplet && soundsIn(notes).every((each) => each.index === sound.index || each.triplet?.from !== triplet.from || !isNote(each.event));
-  const gap = goes ? triplet : { from, to };
-  const filled = triplet && !goes ? tripletRests(to - from, to - from) : restsBetween(gap.from, gap.to, time);
-  const written = filled && put(chart, bar, overwrite(notes, time, gap, filled, triplet && !goes ? triplet : undefined));
+  const goes = tuplet && soundsIn(notes).every((each) => each.index === sound.index || each.tuplet?.from !== tuplet.from || !isNote(each.event));
+  const gap = goes ? tuplet : { from, to };
+  const filled = tuplet && !goes ? tupletRests(tuplet.count, to - from) : restsBetween(gap.from, gap.to, time);
+  const written = filled && put(chart, bar, overwrite(notes, time, gap, filled, goes ? undefined : tuplet));
   return written ? tidy(written) : chart;
 }

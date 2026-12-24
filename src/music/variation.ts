@@ -1,7 +1,7 @@
 import type { Bar, Chart, ChordEvent } from "./chart.ts";
 import { meters } from "./chart.ts";
 import { parseChord, shiftSymbol, transposeSymbol } from "./chord.ts";
-import { TICKS } from "./duration.ts";
+import { TICKS, tickOfBeat } from "./duration.ts";
 import type { Interval } from "./pitch.ts";
 import { spansOf } from "./timeline.ts";
 
@@ -59,7 +59,7 @@ function problemsInChanges(chart: Chart, chords: Changes): string[] {
     if (!meter) return [`bar ${bar} does not exist`];
     if (!Array.isArray(events) || events.length === 0) return [`bar ${bar} needs a chord`];
     return events.flatMap(({ beat, symbol }, at) => {
-      if (typeof beat !== "number" || (at === 0 ? beat !== 1 : !(beat > events[at - 1].beat)) || (beat - 1) * TICKS >= meter.ticks) return [`bar ${bar}: the beats must start at 1, rise and stay in the bar`];
+      if (typeof beat !== "number" || (at === 0 ? beat !== 1 : !(beat > events[at - 1].beat)) || tickOfBeat(beat) >= meter.ticks) return [`bar ${bar}: the beats must start at 1, rise and stay in the bar`];
       try {
         parseChord(symbol);
         return [];

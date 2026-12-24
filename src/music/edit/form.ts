@@ -16,10 +16,10 @@ function cropped(notes: Event[], ticks: number, time: string): Event[] {
   const length = lengthOf(notes);
   if (length === ticks) return notes;
   if (length < ticks) return [...notes, ...(restsBetween(length, ticks, time) ?? [])];
-  const kept = soundsIn(notes).filter((sound) => sound.to <= ticks && (!sound.triplet || sound.triplet.to <= ticks));
+  const kept = soundsIn(notes).filter((sound) => sound.to <= ticks && (!sound.tuplet || sound.tuplet.to <= ticks));
   const end = kept.at(-1)?.to ?? 0;
   const cut = soundsIn(notes).find((sound) => sound.from === end);
-  const tail = cut && !cut.triplet && isNote(cut.event) && cut.from < ticks ? spelled(ticks - end) : undefined;
+  const tail = cut && !cut.tuplet && isNote(cut.event) && cut.from < ticks ? spelled(ticks - end) : undefined;
   const last = tail && isNote(cut!.event) ? tail.map((duration, at): Event => ({ pitch: (cut!.event as { pitch: string }).pitch, duration, ...(at < tail.length - 1 && { tie: true as const }) })) : (restsBetween(end, ticks, time) ?? []);
   return [...kept.map(({ event }) => event), ...last];
 }
@@ -124,7 +124,7 @@ export function setPickup(chart: Chart, ticks: number): Chart {
 function fromEnd(notes: Event[], ticks: number, time: string): Event[] {
   const sounds = soundsIn(notes);
   const cut = lengthOf(notes) - ticks;
-  const kept = sounds.filter(({ from, triplet }) => (triplet?.from ?? from) >= cut);
+  const kept = sounds.filter(({ from, tuplet }) => (tuplet?.from ?? from) >= cut);
   const start = (kept[0]?.from ?? lengthOf(notes)) - cut;
   return [...(start > 0 ? (restsBetween(0, start, time) ?? []) : []), ...kept.map(({ event }) => event)];
 }

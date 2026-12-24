@@ -1,5 +1,5 @@
 import { parseChord } from "./chord.ts";
-import { parseDuration, TICKS, tripletGroups } from "./duration.ts";
+import { isWhole, parseDuration, TICKS, tickOfBeat, tupletGroups } from "./duration.ts";
 import { isKey } from "./key.ts";
 import { parsePitch } from "./pitch.ts";
 
@@ -170,7 +170,7 @@ function readFaults(chart: Chart): string[] {
       if (bar.pickup) check(length > 0 && length < full, where, "a pickup must be shorter than a bar");
       else check(length === full, where, `holds ${length / TICKS} quarter notes, but ${time} needs ${full / TICKS}`);
     }
-    for (const [kind, chords = []] of rowsOf(bar)) chords.forEach(({ beat, symbol }) => check((beat - 1) * TICKS < ticks, where, `${kind} ${symbol} on beat ${beat} is outside the bar`));
+    for (const [kind, chords = []] of rowsOf(bar)) chords.forEach(({ beat, symbol }) => check(tickOfBeat(beat) < ticks, where, `${kind} ${symbol} on beat ${beat} is outside the bar`));
   });
   const has = (test: (bar: Bar) => unknown) => chart.bars.some((bar) => test(bar));
   check(!has(({ toCoda }) => toCoda) || has(({ coda }) => coda), "form", "there is a To Coda but no coda");
@@ -182,10 +182,10 @@ function readFaults(chart: Chart): string[] {
 export function slipsIn(chart: Chart): string[] {
   const { problems, check } = checklist();
   chart.bars.forEach(({ notes = [] }, index) => {
-    for (const group of tripletGroups(notes.map(({ duration }) => duration))) {
-      const contiguous = group.every((at, i) => i === 0 || at === group[i - 1] + 1);
-      const whole = lengthOf(group.map((at) => notes[at])) % (TICKS / 2) === 0;
-      check(contiguous && whole, `bar ${index}`, "has an incomplete triplet");
+    for (const group of tupletGroups(notes.map(({ duration }) => duration))) {
+      const { count, members } = group;
+      const contiguous = members.every((at, i) => i === 0 || at === members[i - 1] + 1);
+      check(contiguous && isWhole(group), `bar ${index}`, `has an incomplete ${count === 3 ? "triplet" : "quintuplet"}`);
     }
   });
   looseTies(chart).forEach(({ bar, pitch }) => check(false, `bar ${bar}`, `the tie from ${pitch} does not reach the same pitch`));

@@ -1,5 +1,5 @@
 import { barTicks, isNote, lands, meters, type Chart, type Event, type Mark, type Meter, writtenBars } from "../music/chart.ts";
-import { parseDuration, TICKS, tripletGroups, type Duration } from "../music/duration.ts";
+import { parseDuration, TICKS, tickOfBeat, tupletGroups, type Duration } from "../music/duration.ts";
 import { signature } from "../music/key.ts";
 import { parsePitch, staffPosition } from "../music/pitch.ts";
 import { spansOf } from "../music/timeline.ts";
@@ -22,7 +22,7 @@ export type Item = {
   tiedIn: boolean;
 };
 export type ChordMark = { chord: number; tick: number; symbol: string; parens: Parens };
-export type Measure = { index: number; meter: Meter; items: Item[]; triplets: Item[][]; chords: ChordMark[]; beats: number[]; repeatsChord: boolean };
+export type Measure = { index: number; meter: Meter; items: Item[]; tuplets: Item[][]; chords: ChordMark[]; beats: number[]; repeatsChord: boolean };
 
 const TOP_LINE = 38;
 const MIDDLE = 2;
@@ -41,12 +41,12 @@ function beamWindow(time: string, items: Item[]): number {
 
 const lengthOfItems = (items: Item[]) => items.reduce((sum, { length }) => sum + length.ticks, 0);
 
-function beamsOf(items: Item[], triplets: Item[][], time: string): Item[][] {
+function beamsOf(items: Item[], tuplets: Item[][], time: string): Item[][] {
   const groups: Item[][] = [];
   const window = beamWindow(time, items);
   const late = barTicks(time) - lengthOfItems(items);
-  const wide = triplets.filter((triplet) => lengthOfItems(triplet) >= TICKS);
-  const groupOf = (item: Item) => wide.find((triplet) => triplet.includes(item)) ?? Math.floor((item.tick + late) / window);
+  const wide = tuplets.filter((tuplet) => lengthOfItems(tuplet) >= TICKS);
+  const groupOf = (item: Item) => wide.find((tuplet) => tuplet.includes(item)) ?? Math.floor((item.tick + late) / window);
   for (const item of items) {
     const open = groups.at(-1);
     const last = open?.at(-1);
@@ -110,8 +110,8 @@ export function notate(chart: Chart): Measure[] {
     });
     alterations[index] = new Map([...sounded].filter(([line, alter]) => alter !== alters[line % 7]));
 
-    const triplets = tripletGroups(items.map((_, at) => (bar.notes ? bar.notes[at].duration : "q"))).map((group) => group.map((at) => items[at]));
-    for (const group of beamsOf(items, triplets, meter.time)) {
+    const tuplets = tupletGroups(items.map((_, at) => (bar.notes ? bar.notes[at].duration : "q"))).map(({ members }) => members.map((at) => items[at]));
+    for (const group of beamsOf(items, tuplets, meter.time)) {
       const up = pointsUp(group.map(({ y }) => y));
       for (const item of group) Object.assign(item, { beam: group, up });
     }
@@ -122,7 +122,7 @@ export function notate(chart: Chart): Measure[] {
     const isPushed = !landing && only?.continued === true && held.length > 1 && held.at(-1)!.ticks <= TICKS / 2;
     const marks = spans[index].map((span, chord) => ({ ...span, chord })).filter(({ continued }) => !continued || (others.length === 0 && !isPushed));
     return {
-      index, meter, items, triplets, repeatsChord, beats: [],
+      index, meter, items, tuplets, repeatsChord, beats: [],
       chords: marks.map(({ chord, at, symbol, optional }, place) => ({
         chord, tick: at, symbol,
         parens: { open: optional && !marks[place - 1]?.optional, close: optional && !marks[place + 1]?.optional },
@@ -131,16 +131,16 @@ export function notate(chart: Chart): Measure[] {
   });
 }
 
-const EMPTY = { items: [], triplets: [], beats: [], chords: [], repeatsChord: false };
+const EMPTY = { items: [], tuplets: [], beats: [], chords: [], repeatsChord: false };
 
 export const drafted = ({ bars }: Chart, measures: Measure[]): Measure[] =>
   measures.map((measure, index) => {
     const { notes, chords = [] } = bars[index];
-    const written = measure.chords.filter(({ tick }) => chords.some(({ beat }) => Math.round((beat - 1) * TICKS) === tick));
-    return { ...measure, ...(!notes && { items: [], triplets: [] }), chords: written, repeatsChord: false };
+    const written = measure.chords.filter(({ tick }) => chords.some(({ beat }) => tickOfBeat(beat) === tick));
+    return { ...measure, ...(!notes && { items: [], tuplets: [] }), chords: written, repeatsChord: false };
   });
 
-export const chordsOnly = (measure: Measure): Measure => ({ ...measure, items: [], triplets: [], beats: beatsToCount(measure) });
+export const chordsOnly = (measure: Measure): Measure => ({ ...measure, items: [], tuplets: [], beats: beatsToCount(measure) });
 
 function beatsToCount({ chords, meter: { time, ticks }, repeatsChord }: Measure): number[] {
   const even = chords.every(({ tick }, at) => tick === (at * ticks) / chords.length);

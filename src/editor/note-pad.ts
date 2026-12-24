@@ -1,7 +1,7 @@
 import { h, icon } from "../dom";
 import { sound } from "../band/player";
 import { hasNotes, isNote } from "../music/chart";
-import { ticksOf } from "../music/duration";
+import { parseDuration, ticksOf } from "../music/duration";
 import { canTie, eraseNote, holdOn, noteAt, noteBefore, repitch, resize, soundAt, toggleTie, writeNote } from "../music/edit/notes";
 import { isPast, isSamePlace, moved, type Place } from "../music/edit/place";
 import { lettered, pitchFor, respelled, stepped, tonesAround } from "../music/edit/spelling";
@@ -24,7 +24,7 @@ const STAFF_STEP = 0.5;
 const midi = (pitch: string) => midiOf(parsePitch(pitch));
 
 export const notePad: MakePad = (desk, view) => {
-  let value = { base: "q" as (typeof VALUES)[number], end: "" as "" | "." | "t" };
+  let value = { base: "q" as (typeof VALUES)[number], end: "" as "" | "." | "t" | "q" };
   let opened = false;
 
   const caret = createCaret(view);
@@ -37,8 +37,8 @@ export const notePad: MakePad = (desk, view) => {
   const durationOf = ({ base, end }: typeof value) => base + end;
   const current = (): typeof value => {
     const note = isPicked() ? noteAt(desk.chart, place())! : undefined;
-    const base = VALUES.find((each) => note?.duration.startsWith(each) && note.duration.replace(/[.t]+$/, "") === each);
-    return note && base ? { base, end: note.duration.endsWith("t") ? "t" : note.duration.endsWith(".") ? "." : "" } : value;
+    const base = note && VALUES.find((each) => each === parseDuration(note.duration)!.base);
+    return base ? { base, end: (note.duration.slice(base.length).at(-1) ?? "") as typeof value.end } : value;
   };
   const near = () => {
     const last = target() ?? noteBefore(desk.chart, place());

@@ -38,15 +38,15 @@ test("typed notes fill the bar and move on", () => {
   const { chart, next } = type(blank(), { bar: 0, tick: 0 }, "C5:q D5:8 E5:8 F5:h G5:q");
   assert.equal(shown(chart, 0), "C5:q D5:8 E5:8 F5:h");
   assert.equal(shown(chart, 1), "G5:q r:q r:h");
-  assert.deepEqual(next, { bar: 1, tick: 48 });
+  assert.deepEqual(next, { bar: 1, tick: 240 });
   assert.equal(chart.bars[2].notes, undefined);
 });
 
 test("a note over the barline is tied", () => {
-  const { chart, next } = type(blank(), { bar: 0, tick: 144 }, "C5:h.");
+  const { chart, next } = type(blank(), { bar: 0, tick: 720 }, "C5:h.");
   assert.equal(shown(chart, 0), "r:h r:q C5:q~");
   assert.equal(shown(chart, 1), "C5:h r:h");
-  assert.deepEqual(next, { bar: 1, tick: 96 });
+  assert.deepEqual(next, { bar: 1, tick: 480 });
 });
 
 test("typing past the end adds a bar and keeps the final barline last", () => {
@@ -57,7 +57,20 @@ test("typing past the end adds a bar and keeps the final barline last", () => {
 
 test("a new note cuts the notes under it", () => {
   const { chart } = type(blank(), { bar: 0, tick: 0 }, "C5:h E5:h");
-  assert.equal(shown(writeNote(chart, { bar: 0, tick: 48 }, { pitch: "D5" }, "h")!.chart, 0), "C5:q D5:h r:q");
+  assert.equal(shown(writeNote(chart, { bar: 0, tick: 240 }, { pitch: "D5" }, "h")!.chart, 0), "C5:q D5:h r:q");
+});
+
+test("five sixteenths share one beat, print a 5 and play evenly", () => {
+  const { chart, next } = type(blank(), { bar: 0, tick: 720 }, "C5:16q D5:16 E5:16 G5:16 B5:16");
+  assert.equal(shown(chart, 0), "r:h r:q C5:16q D5:16q E5:16q G5:16q B5:16q");
+  assert.deepEqual(next, { bar: 1, tick: 0 });
+  assert.deepEqual(wrong(chart), []);
+  const [{ tuplets, items }] = read(chart).measures;
+  assert.deepEqual(tuplets.map((group) => group.map(({ length }) => length.tuplet)), [[5, 5, 5, 5, 5]]);
+  assert.deepEqual(new Set(items.slice(2).map(({ beam }) => beam)), new Set([tuplets[0]]));
+  assert.deepEqual(melodyPart(chart, [{ bar: 0, at: 0 }], 2 / 3).map(({ at }) => at), [720, 768, 816, 864, 912]);
+  assert.equal(shown(resize(chart, { bar: 0, tick: 768 }, "8")!, 0), "r:h r:q C5:16q D5:8q G5:16q B5:16q");
+  assert.deepEqual(wrong({ ...chart, bars: [{ notes: [...chart.bars[0].notes!.slice(0, 5), { rest: true, duration: "16t" }, { rest: true, duration: "16t" }] }, ...chart.bars.slice(1)] }).length > 0, true);
 });
 
 test("a triplet opens a full group and fills it", () => {
@@ -65,45 +78,45 @@ test("a triplet opens a full group and fills it", () => {
   assert.equal(shown(first.chart, 0), "C5:8t r:8t r:8t r:q r:h");
   const all = type(first.chart, first.next, "D5:8 E5:8 F5:q");
   assert.equal(shown(all.chart, 0), "C5:8t D5:8t E5:8t F5:q r:h");
-  const quarters = type(blank(), { bar: 0, tick: 96 }, "C5:qt D5:qt E5:qt");
+  const quarters = type(blank(), { bar: 0, tick: 480 }, "C5:qt D5:qt E5:qt");
   assert.equal(shown(quarters.chart, 0), "r:h C5:qt D5:qt E5:qt");
   assert.equal(shown(writeNote(all.chart, { bar: 0, tick: 0 }, { pitch: "G5" }, "8")!.chart, 0), "G5:8 r:8 F5:q r:h");
 });
 
 test("a selected note changes its pitch with its tied notes, its length and its tie", () => {
-  const { chart } = type(blank(), { bar: 0, tick: 144 }, "C5:h D5:q");
+  const { chart } = type(blank(), { bar: 0, tick: 720 }, "C5:h D5:q");
   const higher = repitch(chart, { bar: 1, tick: 0 }, "E5");
   assert.equal(shown(higher, 0), "r:h r:q E5:q~");
   assert.equal(shown(higher, 1), "E5:q D5:q r:h");
-  assert.equal(shown(resize(chart, { bar: 1, tick: 48 }, "8")!, 1), "C5:q D5:8 r:8 r:h");
-  assert.equal(shown(toggleTie(chart, { bar: 0, tick: 144 }), 0), "r:h r:q C5:q");
+  assert.equal(shown(resize(chart, { bar: 1, tick: 240 }, "8")!, 1), "C5:q D5:8 r:8 r:h");
+  assert.equal(shown(toggleTie(chart, { bar: 0, tick: 720 }), 0), "r:h r:q C5:q");
   assert.equal(shown(toggleTie(chart, { bar: 1, tick: 0 }), 1), "C5:q D5:q r:h");
 });
 
 test("holding on writes the same pitch with a tie", () => {
   const { chart, next } = type(blank(), { bar: 0, tick: 0 }, "C5:q");
   assert.equal(shown(holdOn(chart, next, "8")!.chart, 0), "C5:q~ C5:8 r:8 r:h");
-  assert.equal(holdOn(chart, { bar: 0, tick: 96 }, "8"), undefined);
+  assert.equal(holdOn(chart, { bar: 0, tick: 480 }, "8"), undefined);
 });
 
 test("erasing leaves a rest, and the last note leaves an empty bar", () => {
   const { chart } = type(blank(), { bar: 0, tick: 0 }, "C5:q D5:q");
   const one = eraseNote(chart, { bar: 0, tick: 0 });
   assert.equal(shown(one, 0), "r:q D5:q r:h");
-  assert.equal(eraseNote(one, { bar: 0, tick: 48 }).bars[0].notes, undefined);
+  assert.equal(eraseNote(one, { bar: 0, tick: 240 }).bars[0].notes, undefined);
   const triplet = type(blank(), { bar: 0, tick: 0 }, "C5:8t D5:8t E5:8t F5:q").chart;
-  const two = eraseNote(triplet, { bar: 0, tick: 16 });
+  const two = eraseNote(triplet, { bar: 0, tick: 80 });
   assert.equal(shown(two, 0), "C5:8t r:8t E5:8t F5:q r:h");
-  assert.equal(shown(eraseNote(eraseNote(two, { bar: 0, tick: 0 }), { bar: 0, tick: 32 }), 0), "r:q F5:q r:h");
+  assert.equal(shown(eraseNote(eraseNote(two, { bar: 0, tick: 0 }), { bar: 0, tick: 160 }), 0), "r:q F5:q r:h");
 });
 
 test("chords are typed by length and replace what they cover", () => {
-  let { chart, next } = writeChord(blank(), { bar: 0, tick: 0 }, "Ebmaj7", 96);
-  ({ chart, next } = writeChord(chart, next, "Cm7", 96));
+  let { chart, next } = writeChord(blank(), { bar: 0, tick: 0 }, "Ebmaj7", 480);
+  ({ chart, next } = writeChord(chart, next, "Cm7", 480));
   assert.deepEqual(next, { bar: 1, tick: 0 });
   assert.deepEqual(chart.bars[0].chords, [{ beat: 1, symbol: "Ebmaj7" }, { beat: 3, symbol: "Cm7" }]);
-  assert.deepEqual(writeChord(chart, { bar: 0, tick: 0 }, "Fm7", 192).chart.bars[0].chords, [{ beat: 1, symbol: "Fm7" }]);
-  assert.equal(eraseChord(eraseChord(chart, { bar: 0, tick: 0 }), { bar: 0, tick: 96 }).bars[0].chords, undefined);
+  assert.deepEqual(writeChord(chart, { bar: 0, tick: 0 }, "Fm7", 960).chart.bars[0].chords, [{ beat: 1, symbol: "Fm7" }]);
+  assert.equal(eraseChord(eraseChord(chart, { bar: 0, tick: 0 }), { bar: 0, tick: 480 }).bars[0].chords, undefined);
 });
 
 test("roots are spelled in the key and get the chord of their degree", () => {
@@ -112,7 +125,7 @@ test("roots are spelled in the key and get the chord of their degree", () => {
 });
 
 test("a repeat with two endings plays both", () => {
-  const { chart } = writeChord(blank("blues"), { bar: 0, tick: 0 }, "Eb7", 192);
+  const { chart } = writeChord(blank("blues"), { bar: 0, tick: 0 }, "Eb7", 960);
   const repeated = setRepeat(chart, { from: 0, to: 7 }, true);
   assert.deepEqual([repeated.bars[0].repeat, repeated.bars[7].repeat], ["start", "end"]);
   const first = setEnding(chart, { from: 6, to: 7 }, 1);
@@ -132,7 +145,7 @@ test("signs that lead nowhere go away", () => {
 });
 
 test("bars are copied, added and removed with their signs", () => {
-  const { chart } = type(writeChord(blank("aaba"), { bar: 0, tick: 0 }, "Eb6", 192).chart, { bar: 0, tick: 0 }, "G4:w Bb4:w");
+  const { chart } = type(writeChord(blank("aaba"), { bar: 0, tick: 0 }, "Eb6", 960).chart, { bar: 0, tick: 0 }, "G4:w Bb4:w");
   const pasted = pasteMusic(chart, 8, copyMusic(chart, { from: 0, to: 7 }));
   assert.equal(shown(pasted, 9), "Bb4:w");
   assert.equal(pasted.bars[8].section, "A");
@@ -154,14 +167,14 @@ test("a new time signature refits the bars in the range only", () => {
 });
 
 test("a pickup keeps its last notes when its length changes", () => {
-  const { chart } = type(setPickup(blank(), 72), { bar: 0, tick: 0 }, "C5:8 D5:8 E5:8");
-  assert.equal(shown(setPickup(chart, 48), 0), "D5:8 E5:8");
-  assert.equal(lengthOf(setPickup(chart, 96).bars[0].notes!), 96);
+  const { chart } = type(setPickup(blank(), 360), { bar: 0, tick: 0 }, "C5:8 D5:8 E5:8");
+  assert.equal(shown(setPickup(chart, 240), 0), "D5:8 E5:8");
+  assert.equal(lengthOf(setPickup(chart, 480).bars[0].notes!), 480);
   assert.equal(setPickup(chart, 0).bars.length, 4);
 });
 
 const at = (bar: number, tick = 0): Place => ({ bar, tick });
-const withChords = (...symbols: string[]) => symbols.reduce((chart, symbol, bar) => writeChord(chart, at(bar), symbol, 192).chart, blank());
+const withChords = (...symbols: string[]) => symbols.reduce((chart, symbol, bar) => writeChord(chart, at(bar), symbol, 960).chart, blank());
 
 test("a piano key gets the name that fits the key and the chord", () => {
   const chart = withChords("Ebmaj7", "D7", "Abm7", "F#dim7");
@@ -187,27 +200,27 @@ test("a note takes its other name, a step on the staff and the nearest letter", 
 
 test("the arrows stop at every chord, note and empty beat", () => {
   const { chart } = type(withChords("Fm7"), at(0), "C5:q. D5:8 E5:h");
-  assert.deepEqual(stopAfter(chart, noteStops, at(0)), at(0, 72));
-  assert.deepEqual(stopAfter(chart, noteStops, at(0, 96)), at(1));
-  assert.deepEqual(stopAfter(chart, noteStops, at(1)), at(1, 48));
-  assert.deepEqual(stopBefore(chart, noteStops, at(1)), at(0, 96));
+  assert.deepEqual(stopAfter(chart, noteStops, at(0)), at(0, 360));
+  assert.deepEqual(stopAfter(chart, noteStops, at(0, 480)), at(1));
+  assert.deepEqual(stopAfter(chart, noteStops, at(1)), at(1, 240));
+  assert.deepEqual(stopBefore(chart, noteStops, at(1)), at(0, 480));
   assert.deepEqual(stopBefore(chart, noteStops, at(0)), at(0));
-  assert.deepEqual(stopAfter(chart, chordStops(96), at(3, 96)), at(4));
-  assert.deepEqual(stopBefore(chart, chordStops(192), at(4)), at(3));
-  assert.deepEqual(stopAt(chart, chordStops(96), at(2, 130)), at(2, 96));
+  assert.deepEqual(stopAfter(chart, chordStops(480), at(3, 480)), at(4));
+  assert.deepEqual(stopBefore(chart, chordStops(960), at(4)), at(3));
+  assert.deepEqual(stopAt(chart, chordStops(480), at(2, 650)), at(2, 480));
 });
 
 test("the melody plays with the swing of the band and holds its ties", () => {
   const { chart } = type(blank(), at(0), "C5:8 D5:8 E5:8t F5:8t G5:8t A5:h Bb5:w");
-  const held = toggleTie(repitch(chart, at(0, 96), "Bb5"), at(0, 96));
-  const played = melodyPart(held, [{ bar: 0, at: 0 }, { bar: 1, at: 192 }], 2 / 3);
-  assert.deepEqual(played.map((note) => note.at), [0, 32, 48, 64, 80, 96]);
-  assert.equal(played.at(-1)!.ticks, 288);
-  const pickup = type(setPickup(blank(), 24), at(0), "D5:8").chart;
+  const held = toggleTie(repitch(chart, at(0, 480), "Bb5"), at(0, 480));
+  const played = melodyPart(held, [{ bar: 0, at: 0 }, { bar: 1, at: 960 }], 2 / 3);
+  assert.deepEqual(played.map((note) => note.at), [0, 160, 240, 320, 400, 480]);
+  assert.equal(played.at(-1)!.ticks, 1440);
+  const pickup = type(setPickup(blank(), 120), at(0), "D5:8").chart;
   const groove = GROOVES[0];
   const lead = countIn(pickup, { groove, kit: kitFor(groove, KITS[0].id), tempo: 140, tastes: tastesOf(CLASSIC) });
   assert.equal(lead.melody.length, 1);
-  assert.ok(lead.melody[0].at > lead.ticks - 48 && lead.melody[0].at < lead.ticks);
+  assert.ok(lead.melody[0].at > lead.ticks - 240 && lead.melody[0].at < lead.ticks);
 });
 
 test("new details change the start of the song and keep later signs", () => {
@@ -247,7 +260,7 @@ function seeded(seed: number) {
   };
 }
 
-const LENGTHS = ["w", "h.", "h", "q.", "q", "8.", "8", "16", "ht", "qt", "8t", "16t"];
+const LENGTHS = ["w", "h.", "h", "q.", "q", "8.", "8", "16", "ht", "qt", "8t", "16t", "8q", "16q"];
 const PITCHES = ["G3", "C4", "Eb4", "F#4", "G4", "Bb4", "C5", "D5", "F5", "Ab5", "C6"];
 
 function play(chart: Chart, seed: number) {
@@ -262,7 +275,7 @@ function edited(chart: Chart, random: () => number): Chart {
   const bar = below(chart.bars.length);
   const range = { from: bar, to: Math.min(chart.bars.length - 1, bar + below(8)) };
   const sounds = soundsIn(chart.bars[bar].notes ?? []);
-  const place = { bar, tick: sounds.length ? pick(sounds).from : below(meters(chart)[bar].ticks / 24) * 24 };
+  const place = { bar, tick: sounds.length ? pick(sounds).from : below(meters(chart)[bar].ticks / 120) * 120 };
   const music = random() < 0.65;
   const edits: (() => Chart | undefined)[] = music
     ? [
@@ -274,7 +287,7 @@ function edited(chart: Chart, random: () => number): Chart {
         () => repitch(chart, noteBefore(chart, place) ?? place, pick(PITCHES)),
         () => toggleTie(chart, place),
         () => eraseNote(chart, place),
-        () => writeChord(chart, { bar, tick: below(meters(chart)[bar].ticks / 24) * 24 }, pick(["C7", "Fm7b5", "Bbmaj7#11", "N.C."]), pick([192, 96, 48, 24])).chart,
+        () => writeChord(chart, { bar, tick: below(meters(chart)[bar].ticks / 120) * 120 }, pick(["C7", "Fm7b5", "Bbmaj7#11", "N.C."]), pick([960, 480, 240, 120])).chart,
         () => (chordPlaces(chart).length ? eraseChord(chart, pick(chordPlaces(chart))) : chart),
       ]
     : [
@@ -287,7 +300,7 @@ function edited(chart: Chart, random: () => number): Chart {
         () => setJump(chart, bar, pick([undefined, ...JUMPS])),
         () => setSigns(chart, range, { time: pick(["4/4", "3/4", "5/4", "6/8", "2/2"]) }),
         () => setSigns(chart, range, { key: pick(MAJOR_KEYS) }),
-        () => setPickup(chart, below(7) * 24),
+        () => setPickup(chart, below(7) * 120),
         () => pasteMusic(chart, bar, copyMusic(chart, range)),
         () => addBars(chart, bar, 1 + below(4)),
         () => removeBars(chart, range),

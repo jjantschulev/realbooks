@@ -12,7 +12,7 @@ GLYPHS = {
     "flag8thUp": 0xE240, "flag8thDown": 0xE241, "flag16thUp": 0xE242, "flag16thDown": 0xE243, "flag32ndUp": 0xE244, "flag32ndDown": 0xE245,
     "doubleFlat": 0xE264, "flat": 0xE260, "natural": 0xE261, "sharp": 0xE262, "doubleSharp": 0xE263, "parenLeft": 0xE26A, "parenRight": 0xE26B,
     "restWhole": 0xE4E3, "restHalf": 0xE4E4, "restQuarter": 0xE4E5, "rest8th": 0xE4E6, "rest16th": 0xE4E7, "rest32nd": 0xE4E8,
-    "dot": 0xE1E7, "segno": 0xE047, "coda": 0xE048, "repeatBar": 0xE500, "tuplet3": 0xE883,
+    "dot": 0xE1E7, "segno": 0xE047, "coda": 0xE048, "repeatBar": 0xE500, "tuplet3": 0xE883, "tuplet5": 0xE885,
     "fermata": 0xE4C0, "staccato": 0xE4A2, "accent": 0xE4A0, "marcato": 0xE4AC, "tenuto": 0xE4A4,
     **{f"time{digit}": 0xE080 + digit for digit in range(10)},
 }
