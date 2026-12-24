@@ -17,5 +17,9 @@
     "typescript": "^7.1.2",
     "vite": "^8.4.4",
     "wrangler": "^4.176.0"
+  },
+  "dependencies": {
+    "@vexflow-fonts/petaluma": "^1.0.1",
+    "@vexflow-fonts/petalumascript": "^1.0.0"
   }
 }
