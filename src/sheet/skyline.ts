@@ -35,7 +35,7 @@ export class Skyline {
     return Math.max(...this.bottoms.slice(from, to + 1));
   }
 
-  drop(under: Skyline) {
-    return Math.max(...this.bottoms.map((bottom, cell) => bottom - (under.tops[cell] ?? Infinity)).filter(Number.isFinite));
+  drop(under: Skyline, aside: number) {
+    return Math.max(...under.tops.map((top, cell) => this.below(cell * STEP - aside, cell * STEP + aside) - top));
   }
 }
