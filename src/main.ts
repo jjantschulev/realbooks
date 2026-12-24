@@ -26,9 +26,10 @@ function start(catalog: Catalog) {
   let open: ReturnType<typeof viewer> | null = null;
 
   const render = () => {
-    open?.destroy();
+    const previous = open;
     open = null;
     const chart = route(catalog, location.pathname);
+    previous?.destroy(!chart);
     if (!chart) {
       if (location.pathname !== "/") history.replaceState(null, "", "/");
       return;
@@ -43,6 +44,7 @@ function start(catalog: Catalog) {
         if (song) openSong(song, true);
       },
     });
+    if (!previous) open.element.classList.add("entering");
     app.append(open.element);
   };
 
