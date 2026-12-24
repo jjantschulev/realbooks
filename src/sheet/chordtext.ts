@@ -8,16 +8,18 @@ export const ALTERNATE = 0.76;
 const RAISE = 0.8;
 const SMALL = 0.74;
 
-const pretty = (text: string) => text.replace(/b/g, "♭").replace(/#/g, "♯");
+export const pretty = (text: string) => text.replace(/b/g, "♭").replace(/#/g, "♯");
 const suffix = (body: string) =>
   pretty(
     body
-      .replace(/mMaj(\d)/, "-(maj$1)")
+      .replace("dimMaj7", "o(maj7)")
+      .replace(/mMaj(\d+)/, "-(maj$1)")
       .replace(/^m(?!aj)/, "-")
       .replace("dim", "o")
       .replace("aug", "+")
       .replace("69", "6/9")
-      .replace(/add(\d+)/, "(add$1)"),
+      .replace(/(sus\d)((?:[b#]\d+)+)/, "$1($2)")
+      .replace(/add([b#]?\d+)/g, "(add$1)"),
   );
 
 export type Parens = { open: boolean; close: boolean };
