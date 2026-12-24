@@ -24,6 +24,13 @@ test("numerals name the usual jazz moves", () => {
   assert.equal(labels(changes("F", "F7 | Bb7 | F7 | Cm7 F7 | Bb7 | Bdim7 | F7 | D7 | Gm7 | C7 | F7")), "I7 IV7 I7 II-7/IV I7 IV7 ♯IVo7 I7 V7/II II-7 V7 I7");
 });
 
+test("a dominant that leads into the first chord does not make a blues", () => {
+  const minor = analyse(changes("Eb", "G7 | Cm7 | Fm7 | Bb7 | Ebmaj7 | C7b9 | Fm7 | Bb7 | Ebmaj7 | G7"));
+  assert.equal(minor.chords.get("0:0")!.label, "V7");
+  assert.deepEqual(minor.chords.get("4:0")!.tonality, { tonic: "Eb", minor: false });
+  assert.deepEqual(analyse(changes("F", "F7 | Bb7 | F7 | C7 | F7")).chords.get("0:0")!.tonality, { tonic: "F", minor: false });
+});
+
 test("links join a II-V and show where a dominant resolves", () => {
   assert.deepEqual(analyse(changes("C", "Dm7 | G7 | Cmaj7")).links, [{ from: "0:0", to: "1:0", kind: "pair" }, { from: "1:0", to: "2:0", kind: "resolve" }]);
 });

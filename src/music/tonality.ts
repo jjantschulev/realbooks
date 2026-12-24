@@ -62,7 +62,8 @@ const travel = (from: (typeof TONALITIES)[number], to: (typeof TONALITIES)[numbe
 
 export function bluesTonic(changes: Change[], key: string): string | undefined {
   const [first, second, last] = [changes[0]?.chord, changes[1]?.chord, changes.at(-1)?.chord];
-  if (first?.family !== "dominant" || (second?.family === "major" && motion(first, second) === 5)) return undefined;
+  const isLeadIn = second !== undefined && second.family !== "dominant" && motion(first, second) === 5;
+  if (first?.family !== "dominant" || isLeadIn) return undefined;
   const root = pitchClass(first.root);
   const isHome = root === pitchClass(parsePitch(key)) || root === pitchClass(last!.root);
   const hasFour = changes.some(({ chord }) => chord.family === "dominant" && motion(first, chord) === 5);
