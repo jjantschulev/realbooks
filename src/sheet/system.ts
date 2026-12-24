@@ -413,13 +413,15 @@ function drawVoltas(row: { view: View; right: number }[], bars: System["bars"], 
   }
 }
 
+const ASIDE = 2;
+
 function drawRoadmap(views: View[], bars: System["bars"], skyline: Skyline, keep: (shapes: Shape[]) => void) {
   const size = 2;
   const above = (shapes: Shape[]) => {
     const left = Math.min(...shapes.map(({ box }) => box.left));
     const right = Math.max(...shapes.map(({ box }) => box.right));
     const bottom = Math.max(...shapes.map(({ box }) => box.bottom));
-    lift(shapes, skyline.above(left, right) - 0.4 - bottom);
+    lift(shapes, skyline.above(left - ASIDE, right + ASIDE) - 0.4 - bottom);
   };
   const below = (shapes: Shape[]) => {
     const left = Math.min(...shapes.map(({ box }) => box.left));
