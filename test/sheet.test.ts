@@ -1,0 +1,47 @@
+import assert from "node:assert/strict";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { test } from "node:test";
+import { problemsIn, type Chart, type Event } from "../src/music/chart.ts";
+import { MAJOR_KEYS } from "../src/music/key.ts";
+import { transposeChart } from "../src/music/transpose.ts";
+import { engrave, narrowest, read } from "../src/sheet/engrave.ts";
+import { overlaps } from "./overlaps.ts";
+
+const run = (text: string): Event[] => text.split(" ").map((token) => {
+  const [what, duration, flags = ""] = token.split(":");
+  return what === "r" ? { rest: true, duration } : { pitch: what, duration, ...(flags.includes("t") && { tie: true as const }), ...(flags.includes("o") && { optional: true as const }) };
+});
+
+export const STRESS: Chart = {
+  song: "stress", title: "A Very Long Title That Must Still Fit On One Line", composer: "Somebody With A Long Name, Another Person", source: { book: "real-book-1", page: 1 }, key: "Db", time: "4/4", feel: "Medium-Up Swing", tempo: 200,
+  bars: [
+    { pickup: true, notes: run("C#5:8 D5:8 Eb5:8") },
+    { section: "A", repeat: "start", segno: true, chords: [{ beat: 1, symbol: "Ebm7b5" }, { beat: 2, symbol: "Ab7b9#11" }, { beat: 3, symbol: "Dbmaj7#11" }, { beat: 4, symbol: "Bbm7/Ab" }], notes: run("E5:16 F5:16 Fb5:16 Gb5:16 G5:16 Ab5:16 A5:16 Bb5:16 B5:16 A5:16 G5:16 F5:16 E5:16 D5:16 C5:16 B4:16") },
+    { chords: [{ beat: 1, symbol: "Gb7" }, { beat: 4.5, symbol: "Gbmaj7#5" }], notes: run("F#4:8t G4:8t A4:8t Bb4:qt B4:8t C6:8. A3:16 G3:8 F6:8") },
+    { ending: 1, chords: [{ beat: 1, symbol: "C7sus4", optional: true }, { beat: 3, symbol: "F7b9", optional: true }], notes: run("D5:qt Eb5:qt E5:qt G4:h:t") },
+    { ending: 1, repeat: "end", toCoda: true, notes: run("G4:h r:q G#4:q:o") },
+    { ending: 2, chords: [{ beat: 1, symbol: "Fm7" }], notes: [{ pitch: "Ab5", duration: "h.", marks: ["fermata"] }, { pitch: "B4", duration: "q", grace: ["A#4"], marks: ["accent"] }] },
+    { key: "E", time: "3/4", barline: "double", chords: [{ beat: 1, symbol: "B7" }], notes: [{ pitch: "D#5", duration: "q", marks: ["staccato"] }, { pitch: "C4", duration: "q", marks: ["staccato"] }, { rest: true, duration: "8" }, { pitch: "E4", duration: "8", marks: ["tenuto"] }] },
+    { key: "Db", time: "4/4", jump: "D.S. al Coda", afterSolos: true, text: "Solo on form", chords: [{ beat: 1, symbol: "Db69" }] },
+    { coda: true, barline: "final", chords: [{ beat: 1, symbol: "Db" }], notes: run("Db4:w") },
+  ],
+};
+
+const local = existsSync("data/charts") ? readdirSync("data/charts") : [];
+const charts: Chart[] = [STRESS, ...local.map((file) => JSON.parse(readFileSync(`data/charts/${file}`, "utf8")))];
+const WIDTHS = [58, 78, 100, 135];
+
+for (const chart of charts) {
+  test(`${chart.song} is valid and prints without overlaps in every key and width`, () => {
+    assert.deepEqual(problemsIn(chart), []);
+    for (const key of MAJOR_KEYS) {
+      const reading = read(transposeChart(chart, key));
+      for (const width of WIDTHS.map((each) => Math.max(each, narrowest(reading)))) {
+        const page = engrave(reading, { width });
+        assert.deepEqual(overlaps(page), [], `in ${key} at width ${width}`);
+        const right = Math.max(...page.shapes.map(({ box }) => box.right));
+        assert.ok(right <= width + 0.3, `in ${key} at width ${width}: ink ends at ${right.toFixed(1)}`);
+      }
+    }
+  });
+}

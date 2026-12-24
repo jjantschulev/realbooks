@@ -1,0 +1,81 @@
+import { TICKS } from "../music/duration.ts";
+import { chordWidth } from "./chordtext.ts";
+import { glyph, type GlyphName } from "./metrics.ts";
+import type { Item, Measure } from "./notation.ts";
+
+const QUARTER = 3.4;
+const LEAD = 1.2;
+const NOTE_GAP = 0.45;
+const CHORD_GAP = 0.9;
+const TIGHTEST = 0.55;
+export const GRACE = 0.62;
+
+const HEADS: Record<string, GlyphName> = { w: "noteheadWhole", h: "noteheadHalf" };
+const RESTS: Record<string, GlyphName> = { w: "restWhole", h: "restHalf", q: "restQuarter", "8": "rest8th", "16": "rest16th", "32": "rest32nd" };
+export const symbolOf = ({ kind, length }: Item): GlyphName => (kind === "slash" ? "slash" : kind === "rest" ? RESTS[length.base] : (HEADS[length.base] ?? "noteheadBlack"));
+export const accidentalWidth = (name?: GlyphName) => (name ? glyph(name).right + 0.25 : 0);
+export const graceWidth = (item: Item) =>
+  item.graces.reduce((sum, { accidental }) => sum + (glyph("noteheadBlack").right + 0.35 + accidentalWidth(accidental)) * GRACE, item.graces.length ? 0.6 : 0);
+export const parenWidth = 0.75;
+
+export const leftOf = (item: Item) => accidentalWidth(item.accidental) + graceWidth(item) + (item.optional ? parenWidth : 0);
+export function rightOf(item: Item): number {
+  const symbol = glyph(symbolOf(item)).right;
+  const flagged = item.kind === "note" && !item.beam && item.up && ["8", "16", "32"].includes(item.length.base);
+  const dots = item.length.dots ? 0.3 + item.length.dots * 0.55 : 0;
+  return symbol + Math.max(dots, flagged ? 1 : 0) + (item.optional ? parenWidth : 0);
+}
+
+export const REPEAT_SIGN = 2.4;
+
+export type Spacing = { minimum: number; comfortable: number; place: (width: number) => Map<number, number> };
+
+export function spaceOut(measure: Measure): Spacing {
+  const { items, chords, meter, repeatsChord } = measure;
+  const ticks = [...new Set([...items.map(({ tick }) => tick), ...chords.map(({ tick }) => tick), 0])].sort((a, b) => a - b);
+  const stops = [...ticks, meter.ticks];
+  const columnOf = new Map(stops.map((tick, column) => [tick, column]));
+  const lead = LEAD + (items[0]?.tick === 0 ? leftOf(items[0]) : 0);
+
+  const needs: { from: number; to: number; distance: number }[] = [];
+  items.forEach((item, at) => {
+    const next = items[at + 1];
+    needs.push({ from: columnOf.get(item.tick)!, to: next ? columnOf.get(next.tick)! : stops.length - 1, distance: rightOf(item) + NOTE_GAP + (next ? leftOf(next) : 0) });
+  });
+  chords.forEach(({ tick, symbol, optional }, at) => {
+    const next = chords[at + 1];
+    needs.push({ from: columnOf.get(tick)!, to: next ? columnOf.get(next.tick)! : stops.length - 1, distance: chordWidth(symbol, optional) + (next ? CHORD_GAP : 0) });
+  });
+  if (repeatsChord) needs.push({ from: 0, to: stops.length - 1, distance: REPEAT_SIGN });
+  needs.sort((a, b) => a.to - a.from - (b.to - b.from));
+
+  const natural = stops.slice(1).map((stop, at) => QUARTER * Math.sqrt((stop - stops[at]) / TICKS));
+  const gapsAt = (force: number) => {
+    const gaps = natural.map((gap) => gap * force);
+    for (const { from, to, distance } of needs) {
+      const span = gaps.slice(from, to).reduce((sum, gap) => sum + gap, 0);
+      const weight = natural.slice(from, to).reduce((sum, gap) => sum + gap, 0);
+      if (span < distance) for (let at = from; at < to; at++) gaps[at] += ((distance - span) * natural[at]) / weight;
+    }
+    return gaps;
+  };
+  const widthAt = (force: number) => gapsAt(force).reduce((sum, gap) => sum + gap, lead);
+
+  const place = (width: number) => {
+    let low = 0;
+    let high = 40;
+    for (let round = 0; round < 40; round++) {
+      const force = (low + high) / 2;
+      if (widthAt(force) < width) low = force;
+      else high = force;
+    }
+    let x = lead;
+    const gaps = gapsAt(low);
+    return new Map(stops.map((tick, at) => {
+      const here = x;
+      x += gaps[at] ?? 0;
+      return [tick, here];
+    }));
+  };
+  return { minimum: widthAt(TIGHTEST), comfortable: widthAt(1), place };
+}
