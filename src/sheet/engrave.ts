@@ -8,20 +8,21 @@ import { spaceOut, type Spacing } from "./spacing.ts";
 import { barExtra, drawSystem, leadWidth, type Annotations, type Lead, type System, type View } from "./system.ts";
 
 export type Page = { width: number; height: number; shapes: Shape[]; bars: Map<number, Box> };
-export type Layout = { width: number; height?: number; columns?: number; annotations?: Annotations; lines?: Line[] };
+export type Layout = { width: number; height?: number; columns?: number; lines?: Line[] };
 
 const GUTTER = 7;
 const BREATH = 2;
+const ASIDE = 2.5;
 const HEADER_BREATH = 1.6;
 const MAX_STRETCH = 4;
 
-export type Reading = { chart: Chart; measures: Measure[]; spacings: Spacing[]; views: View[] };
+export type Reading = { chart: Chart; annotations: Annotations; measures: Measure[]; spacings: Spacing[]; views: View[] };
 
-export function read(chart: Chart): Reading {
+export function read(chart: Chart, annotations: Annotations = {}): Reading {
   const measures = notate(chart);
-  const spacings = measures.map(spaceOut);
+  const spacings = measures.map((measure) => spaceOut(measure, annotations.chords));
   const views = chart.bars.map((bar, index) => ({ bar, measure: measures[index], spacing: spacings[index], volta: voltaOf(chart.bars, index) }));
-  return { chart, measures, spacings, views };
+  return { chart, annotations, measures, spacings, views };
 }
 
 const voltaOf = (bars: Bar[], index: number) =>
@@ -46,7 +47,7 @@ function needsOf(reading: Reading, bars: number[]): Need[] {
 function shareOut(needs: Need[], pickups: boolean[], width: number): number[] {
   const total = (pick: (need: Need) => number) => needs.reduce((sum, need) => sum + pick(need), 0);
   const comfortable = total((need) => need.comfortable);
-  if (comfortable >= width) {
+  if (comfortable > width) {
     const minimum = total((need) => need.minimum);
     const blend = Math.max(0, (width - minimum) / (comfortable - minimum));
     return needs.map((need) => need.minimum + (need.comfortable - need.minimum) * blend);
@@ -74,7 +75,7 @@ export function linesFor(reading: Reading, width: number): Line[] {
   return breakLines(bars, perLine, fits);
 }
 
-function drawLines(reading: Reading, lines: Line[], width: number, annotations: Annotations): System[] {
+function drawLines(reading: Reading, lines: Line[], width: number): System[] {
   const systems: System[] = [];
   const boxOf = (index: number) => systems.flatMap(({ bars }) => bars).find((bar) => bar.index === index)?.box;
   for (const { bars, slots, under } of lines) {
@@ -88,7 +89,7 @@ function drawLines(reading: Reading, lines: Line[], width: number, annotations: 
     const total = indented ? width - indented : Math.min(room, width);
     const pickups = bars.map((index) => reading.chart.bars[index].pickup === true);
     systems.push(
-      drawSystem({ views: bars.map((index) => reading.views[index]), widths: shareOut(needs, pickups, total - prefix), lead, left: indented, width, startKey: lead.key!, annotations }),
+      drawSystem({ views: bars.map((index) => reading.views[index]), widths: shareOut(needs, pickups, total - prefix), lead, left: indented, width, startKey: lead.key!, annotations: reading.annotations }),
     );
   }
   return systems;
@@ -118,7 +119,7 @@ function stack(blocks: Block[], stretch: number): { shapes: Shape[]; bars: [numb
   let height = 0;
   blocks.forEach(({ skyline, ...block }, at) => {
     const top = Math.min(...block.shapes.map(({ box }) => box.top));
-    y = at === 0 ? -top : y + blocks[at - 1].skyline.drop(skyline) + BREATH + (at === 1 ? HEADER_BREATH : 0) + stretch;
+    y = at === 0 ? -top : y + blocks[at - 1].skyline.drop(skyline, ASIDE) + BREATH + (at === 1 ? HEADER_BREATH : 0) + stretch;
     shapes.push(...block.shapes.map((shape) => shift(shape, 0, y)));
     bars.push(...block.bars.map(({ index, box }): [number, Box] => [index, { ...box, top: box.top + y, bottom: box.bottom + y }]));
     height = Math.max(height, ...block.shapes.map(({ box }) => box.bottom + y));
@@ -133,9 +134,9 @@ function splitColumns(blocks: Block[], columns: number): Block[][] {
   return cut < 0 || cut >= blocks.length - 1 ? [blocks] : [blocks.slice(0, cut + 1), blocks.slice(cut + 1)];
 }
 
-export function engrave(reading: Reading, { width, height, columns = 1, annotations = {}, lines }: Layout): Page {
+export function engrave(reading: Reading, { width, height, columns = 1, lines }: Layout): Page {
   const column = (width - GUTTER * (columns - 1)) / columns;
-  const systems = drawLines(reading, lines ?? linesFor(reading, column), column, annotations);
+  const systems = drawLines(reading, lines ?? linesFor(reading, column), column);
   const groups = splitColumns([header(reading.chart, column), ...systems], columns);
   const natural = Math.max(...groups.map((group) => stack(group, 0).height));
   const spare = height ? Math.max(0, height - natural) : 0;

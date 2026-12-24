@@ -14,7 +14,7 @@ import { scanImage } from "./pager";
 import { analysisPanel, bandPanel, keyPanel, minorOf, prettyKey } from "./panels";
 import { bandSettings, practice, practiceOf, setPractice, SHEET_MODES, sheetSettings, type SheetMode } from "./settings";
 import { annotate } from "./sheet/annotate";
-import { read, type Reading } from "./sheet/engrave";
+import { read } from "./sheet/engrave";
 import { printToFit, printToWidth, type Print } from "./sheet/fit";
 import { toSvg } from "./sheet/paint";
 import type { MakeStage } from "./stage";
@@ -36,7 +36,6 @@ export const chartStage = (song: Song, file: SongChart, startVariation: string |
   let selected = { bar: file.chart.bars.findIndex(({ pickup }) => !pickup), index: 0 };
   let playing: number | undefined;
   let chart: Chart;
-  let reading: Reading;
   let print: Print;
 
   const ink = h("div", { className: "ink" });
@@ -65,7 +64,6 @@ export const chartStage = (song: Song, file: SongChart, startVariation: string |
 
   function compose() {
     chart = applyChanges(transposeChart(file.chart, key()), toReadingKey(variation()?.chords ?? {}, intervalTo(file.chart.key, key())));
-    reading = read(chart);
     draw();
     void player.change(session()).catch(soundsFailed);
   }
@@ -77,8 +75,8 @@ export const chartStage = (song: Song, file: SongChart, startVariation: string |
     const size = { width: pane.clientWidth, height: pane.clientHeight };
     if (!size.width || !size.height) return;
     const marks = annotate(chart);
-    const annotations = { ...(tones && { notes: marks.notes }), ...(functions && { chords: marks.chords, links: marks.links }) };
-    print = mode === "fill" ? printToWidth(reading, size.width, annotations) : printToFit(reading, size, annotations);
+    const reading = read(chart, { ...(tones && { notes: marks.notes }), ...(functions && { chords: marks.chords, links: marks.links }) });
+    print = mode === "fill" ? printToWidth(reading, size.width) : printToFit(reading, size);
     const { page, space, margin } = print;
     ink.innerHTML = toSvg(page, margin);
     paper.style.width = `${(page.width + margin.x * 2) * space}px`;

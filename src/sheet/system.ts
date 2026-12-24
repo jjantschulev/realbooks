@@ -5,7 +5,7 @@ import { glyph, measureText, stemAnchor, type GlyphName } from "./metrics.ts";
 import type { Item, Measure } from "./notation.ts";
 import { arc, bar as block, frame, glyphShape, polygon, textShape, type Box, type Role, type Shape } from "./shapes.ts";
 import { Skyline } from "./skyline.ts";
-import { accidentalWidth, GRACE, graceWidth, parenWidth, symbolOf, tailOf, type Spacing } from "./spacing.ts";
+import { accidentalWidth, GRACE, graceWidth, NUMERAL, numeralWidth, parenWidth, symbolOf, tailOf, type Spacing } from "./spacing.ts";
 
 export type Annotations = {
   notes?: Map<string, string>;
@@ -442,15 +442,13 @@ function drawRoadmap(views: View[], bars: System["bars"], skyline: Skyline, keep
   });
 }
 
-const NUMERAL = 2;
 const AREA = 1.6;
 
 function drawNumerals(anchors: Anchor[], { chords, links = [] }: Annotations, skyline: Skyline, keep: (shapes: Shape[]) => void, end: number) {
   if (!chords) return;
-  const labels = anchors.flatMap(({ key, x }, at) => {
+  const labels = anchors.flatMap(({ key, x }) => {
     const found = chords.get(key);
-    const room = Math.min(end, (anchors[at + 1]?.x ?? Infinity) - 0.4) - x;
-    return found ? [{ key, x, ...found, width: Math.min(measureText(found.label, NUMERAL).right, room) }] : [];
+    return found ? [{ key, x, ...found, width: numeralWidth(found.label) }] : [];
   });
   if (!labels.length) return;
   const areas = labels.flatMap(({ x, area }) => {
@@ -462,7 +460,7 @@ function drawNumerals(anchors: Anchor[], { chords, links = [] }: Annotations, sk
   const areaLine = lowest(areas) + AREA * 0.75;
   keep(areas.map(({ x, area }) => textShape("numeral", area, x, areaLine, AREA, "area")));
   const baseline = lowest(labels) + NUMERAL * 0.75;
-  for (const { x, label, tone, width } of labels) keep([textShape("numeral", label, x, baseline, (NUMERAL * width) / measureText(label, NUMERAL).right, tone)]);
+  keep(labels.map(({ x, label, tone }) => textShape("numeral", label, x, baseline, NUMERAL, tone)));
   const line = baseline + 0.75;
   const place = (key: string) => labels.find((label) => label.key === key);
   for (const { from, to, kind } of links) {

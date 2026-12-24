@@ -37,6 +37,20 @@ export function overlaps({ shapes }: Page): string[] {
   return found;
 }
 
+const ASIDE: Partial<Record<Role, number>> = { numeral: 0.8, chord: 2 };
+export function crowded({ shapes }: Page): string[] {
+  const words = shapes.filter(({ role }) => role in ASIDE);
+  return words.filter(({ role }) => role === "numeral").flatMap((label) =>
+    words
+      .filter((word) => {
+        const beside = word.box.top < label.box.bottom && label.box.top < word.box.bottom;
+        const gap = Math.max(word.box.left - label.box.right, label.box.left - word.box.right);
+        return word !== label && beside && gap < ASIDE[word.role]!;
+      })
+      .map((word) => `${describe(label)} is too close to ${describe(word)}`),
+  );
+}
+
 function narrowed(beam: Shape, other: Shape) {
   if (beam.role !== "beam" || beam.ink.kind !== "path") return beam.box;
   const numbers = beam.ink.path.match(/-?[\d.]+/g)!.map(Number);

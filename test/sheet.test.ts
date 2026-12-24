@@ -6,7 +6,7 @@ import { MAJOR_KEYS } from "../src/music/key.ts";
 import { transposeChart } from "../src/music/transpose.ts";
 import { annotate } from "../src/sheet/annotate.ts";
 import { engrave, narrowest, read } from "../src/sheet/engrave.ts";
-import { overlaps } from "./overlaps.ts";
+import { crowded, overlaps } from "./overlaps.ts";
 
 const run = (text: string): Event[] => text.split(" ").map((token) => {
   const [what, duration, flags = ""] = token.split(":");
@@ -38,12 +38,13 @@ for (const chart of charts) {
     assert.deepEqual(problemsIn(chart), []);
     for (const key of MAJOR_KEYS) {
       const moved = transposeChart(chart, key);
-      const reading = read(moved);
       for (const annotations of [{}, annotate(moved)]) {
+        const reading = read(moved, annotations);
         for (const width of WIDTHS.map((each) => Math.max(each, narrowest(reading)))) {
           const where = `in ${key} at width ${width}${"chords" in annotations ? " with the analysis" : ""}`;
-          const page = engrave(reading, { width, annotations });
+          const page = engrave(reading, { width });
           assert.deepEqual(overlaps(page), [], where);
+          assert.deepEqual(crowded(page), [], where);
           const right = Math.max(...page.shapes.map(({ box }) => box.right));
           assert.ok(right <= width + 0.3, `${where}: ink ends at ${right.toFixed(1)}`);
         }
