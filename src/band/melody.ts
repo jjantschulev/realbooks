@@ -18,8 +18,8 @@ export function melodyPart(chart: Chart, bars: { bar: number; at: number }[], sw
   const played: MelodyNote[] = [];
   let holds = false;
   for (const { bar, at } of bars) {
-    for (const { event, from, to, triplet } of soundsIn(chart.bars[bar].notes ?? [])) {
-      const [start, end] = [at + from, at + to].map((tick) => (triplet ? tick : swung(tick, swing)));
+    for (const { event, from, to, tuplet } of soundsIn(chart.bars[bar].notes ?? [])) {
+      const [start, end] = [at + from, at + to].map((tick) => (tuplet ? tick : swung(tick, swing)));
       const last = played.at(-1);
       const midi = isNote(event) ? midiOf(parsePitch(event.pitch)) : undefined;
       if (holds && last && last.midi === midi) last.ticks = end - last.at;

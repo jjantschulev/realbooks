@@ -168,12 +168,13 @@ function drawRest(item: Item, x: number, shapes: Shape[]) {
 const TUPLET_SCALE = 0.72;
 const HOOK = 0.7;
 
-function drawTriplet(group: Head[], shapes: Shape[]) {
+function drawTuplet(group: Head[], shapes: Shape[]) {
+  const number = `tuplet${group[0].item.length.tuplet!}` as const;
   const { beam, up: beamUp } = group[0].item;
   const beamed = beam !== undefined && group.every(({ item }) => item.beam === beam);
   const up = !beamed || beamUp;
   const sign = up ? -1 : 1;
-  const { right: numberWidth, bottom, top } = glyph("tuplet3");
+  const { right: numberWidth, bottom, top } = glyph(number);
   const [width, height] = [numberWidth * TUPLET_SCALE, (bottom - top) * TUPLET_SCALE];
   const left = group[0].x;
   const right = group.at(-1)!.x + headRight(group.at(-1)!.item);
@@ -182,7 +183,7 @@ function drawTriplet(group: Head[], shapes: Shape[]) {
   const under = shapes.filter(({ role, box }) => role !== "barline" && box.left < to && box.right > from).map(({ box }) => (up ? box.top : box.bottom));
   const edge = up ? Math.min(...under, beamed ? Infinity : 0) : Math.max(...under);
   const line = edge + sign * (0.3 + (beamed ? height / 2 : Math.max(HOOK, height / 2)));
-  shapes.push(glyphShape("tuplet", "tuplet3", middle - width / 2, line + height / 2, { scale: TUPLET_SCALE }));
+  shapes.push(glyphShape("tuplet", number, middle - width / 2, line + height / 2, { scale: TUPLET_SCALE }));
   if (beamed) return;
   const stroke = (start: number, end: number) => shapes.push(block("tuplet", start, line - 0.08, end, line + 0.08));
   stroke(left, middle - width / 2 - 0.3);
@@ -257,7 +258,7 @@ export function drawSystem({ paper, views, widths, start, left, width, startKey,
       const spot = noteSpot(measure.index, head.item.event);
       barShapes.push(...drawn.map((shape) => (shape.role === "head" || shape.role === "rest" ? { ...shape, spot } : shape)));
     }
-    for (const triplet of measure.triplets) drawTriplet(triplet.map((item) => placed.find((head) => head.item === item)!), barShapes);
+    for (const tuplet of measure.tuplets) drawTuplet(tuplet.map((item) => placed.find((head) => head.item === item)!), barShapes);
     keep(barShapes);
     heads.push(...placed);
     chordRow.push({ view, at, right: end });

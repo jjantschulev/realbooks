@@ -1,12 +1,12 @@
 import { meters, type Bar, type Chart, type ChordEvent } from "../chart.ts";
-import { TICKS } from "../duration.ts";
+import { TICKS, tickOfBeat } from "../duration.ts";
 import { signature } from "../key.ts";
 import { accidentalOf, parsePitch, pitchClass } from "../pitch.ts";
 import { spansOf } from "../timeline.ts";
 import { grown, moved, withBar, type Place, type Written } from "./place.ts";
 import { without } from "./tidy.ts";
 
-export const tickOf = ({ beat }: ChordEvent) => Math.round((beat - 1) * TICKS);
+export const tickOf = ({ beat }: ChordEvent) => tickOfBeat(beat);
 
 const withChords = (chart: Chart, bar: number, chords: ChordEvent[]): Chart => {
   const rest = without(chart.bars[bar], "chords");

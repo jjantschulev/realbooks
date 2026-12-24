@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { problemsIn, type Bar, type Chart } from "../src/music/chart.ts";
 import { parseChord, transposeSymbol } from "../src/music/chord.ts";
-import { tripletGroups } from "../src/music/duration.ts";
+import { tupletGroups } from "../src/music/duration.ts";
 import { relativeMinor, signature } from "../src/music/key.ts";
 import { formatPitch, midiOf, parsePitch } from "../src/music/pitch.ts";
 import { playOrder, spansOf } from "../src/music/timeline.ts";
@@ -53,8 +53,10 @@ test("transposing a chart moves by the short way and keeps accidentals", () => {
   assert.deepEqual(transposeChart(transposeChart(chart, "Eb"), "G"), chart);
 });
 
-test("triplets group by beat", () => {
-  assert.deepEqual(tripletGroups(["q", "8t", "8t", "8t", "qt", "qt", "qt", "qt", "8t"]), [[1, 2, 3], [4, 5, 6], [7, 8]]);
+test("triplets and quintuplets group by beat", () => {
+  const groups = (...tokens: string[]) => tupletGroups(tokens).map(({ count, members }) => [count, ...members]);
+  assert.deepEqual(groups("q", "8t", "8t", "8t", "qt", "qt", "qt", "qt", "8t"), [[3, 1, 2, 3], [3, 4, 5, 6], [3, 7, 8]]);
+  assert.deepEqual(groups("16q", "16q", "8q", "16q", "16t", "16t", "16t", "8q", "8q"), [[5, 0, 1, 2, 3], [3, 4, 5, 6], [5, 7, 8]]);
 });
 
 test("validation names the bar and the problem", () => {
@@ -66,7 +68,7 @@ test("validation names the bar and the problem", () => {
 
 test("chords carry over into empty bars", () => {
   const spans = spansOf(chartOf([whole({ chords: [{ beat: 1, symbol: "C" }, { beat: 3, symbol: "F7" }] }), whole({ chords: undefined })]));
-  assert.deepEqual(spans.map((bar) => bar.map(({ symbol, ticks, continued }) => [symbol, ticks, continued])), [[["C", 96, false], ["F7", 96, false]], [["F7", 192, true]]]);
+  assert.deepEqual(spans.map((bar) => bar.map(({ symbol, ticks, continued }) => [symbol, ticks, continued])), [[["C", 480, false], ["F7", 480, false]], [["F7", 960, true]]]);
 });
 
 test("play order: endings, whole-form repeats, D.C. and codas", () => {

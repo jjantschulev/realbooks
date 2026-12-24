@@ -1,5 +1,5 @@
 import { meters, type Bar, type Chart } from "./chart.ts";
-import { TICKS } from "./duration.ts";
+import { tickOfBeat } from "./duration.ts";
 
 export type Span = { bar: number; at: number; ticks: number; symbol: string; optional: boolean; continued: boolean };
 
@@ -8,7 +8,7 @@ export function spansOf(chart: Chart): Span[][] {
   let sounding: string | null = null;
   return chart.bars.map((bar, index) => {
     const { ticks } = timing[index];
-    const marks = (bar.chords ?? []).map(({ beat, symbol, optional = false }) => ({ at: Math.round((beat - 1) * TICKS), symbol, optional, continued: false }));
+    const marks = (bar.chords ?? []).map(({ beat, symbol, optional = false }) => ({ at: tickOfBeat(beat), symbol, optional, continued: false }));
     if (sounding && !bar.pickup && marks[0]?.at !== 0) marks.unshift({ at: 0, symbol: sounding, optional: false, continued: true });
     if (marks.length) sounding = marks.at(-1)!.symbol;
     return marks.map((mark, at) => ({ ...mark, bar: index, ticks: (marks[at + 1]?.at ?? ticks) - mark.at }));

@@ -40,7 +40,7 @@ Python runs through `uv run`. Run every command in the root of this repository.
 
 **Notes** (`notes` must fill the bar exactly, except in a pickup)
 - `pitch`: the SOUNDING spelled pitch with octave, middle C is `C4`. Apply the key signature and earlier accidentals in the bar yourself: a B in F major is `Bb4`; a B with a natural is `B4`. Bottom staff line = E4, top staff line = F5.
-- `duration`: `w h q 8 16 32`, plus `.` or `..` for dots, plus `t` for a triplet member: `8t` (three in one beat), `qt` (three in two beats), `ht`, `16t`. A quarter+eighth triplet is `qt` + `8t`.
+- `duration`: `w h q 8 16 32`, plus `.` or `..` for dots, plus `t` for a triplet member: `8t` (three in one beat), `qt` (three in two beats), `ht`, `16t`. A quarter+eighth triplet is `qt` + `8t`. A `q` at the end marks a quintuplet member: `16q` (five in one beat), `8q` (five in two beats).
 - `tie: true` on a note that is tied to the NEXT note of the same pitch (also across bars). A curved line between different pitches is a slur: leave it out.
 - Rest: `{"rest": true, "duration": "q"}`.
 - `optional: true` for a note in parentheses. `grace: ["D#5"]` for grace notes before a note. `marks`: any of `staccato accent marcato tenuto fermata` (only when clearly printed).
