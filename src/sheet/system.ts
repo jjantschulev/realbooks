@@ -74,10 +74,11 @@ function drawBeam(group: Head[], shapes: Shape[]) {
   const starts = xs.map((x, i) => ys[i] + sign * reach - line(x));
   const limits = xs.map((x) => 2 - line(x));
   const stack = BEAM + (deepest - 1) * (BEAM + 0.28) + 0.2;
-  const clears = group.slice(1).flatMap(({ item }, i) => {
+  const clears = group.slice(1).flatMap(({ item, x }, i) => {
     if (!item.accidental) return [];
     const { top, bottom } = glyph(item.accidental);
-    return [item.y + (up ? top - stack : bottom + stack) - line(xs[i + 1])];
+    const edge = item.y + (up ? top - stack : bottom + stack);
+    return [xs[i + 1], x - accidentalWidth(item.accidental)].map((at) => edge - line(at));
   });
   const start = up ? Math.min(...starts, ...limits, ...clears) : Math.max(...starts, ...limits, ...clears);
   const beamAt = (x: number) => start + line(x);
@@ -280,7 +281,7 @@ export function drawSystem({ paper, views, widths, start, left, width, startKey,
   views.forEach(({ bar }, slot) => bar.section && drawSection(bar.section, bars[slot].box.left, skyline, keep));
   drawVoltas(chordRow, bars, skyline, keep);
   if (annotations.lyrics) drawLyrics(heads, annotations.lyrics, skyline, keep, x);
-  drawRoadmap(views, bars, skyline, keep);
+  drawRoadmap(views, bars, skyline, keep, x);
   drawNumerals(anchors, annotations, skyline, keep, x);
   return { shapes: [...paper.lines(left, x), ...shapes], skyline, bars };
 }
@@ -388,8 +389,9 @@ function drawVoltas(row: { view: View; right: number }[], bars: System["bars"], 
 }
 
 const ASIDE = 2;
+const TEXT = 1.8;
 
-function drawRoadmap(views: View[], bars: System["bars"], skyline: Skyline, keep: (shapes: Shape[]) => void) {
+function drawRoadmap(views: View[], bars: System["bars"], skyline: Skyline, keep: (shapes: Shape[]) => void, end: number) {
   const size = 2;
   const above = (shapes: Shape[]) => {
     const left = Math.min(...shapes.map(({ box }) => box.left));
@@ -416,7 +418,7 @@ function drawRoadmap(views: View[], bars: System["bars"], skyline: Skyline, keep
     }
     if (bar.fine) below([ending("roadmap", "Fine", right)]);
     if (bar.jump) below([ending("roadmap", `${bar.afterSolos ? "After solos, " : ""}${bar.jump}`, right)]);
-    if (bar.text) below([textShape("text", bar.text, left + (slot === 0 ? 0 : 0.6), 0, 1.8)]);
+    if (bar.text) below([textShape("text", bar.text, Math.max(0, Math.min(left + (slot === 0 ? 0 : 0.6), end - measureText(bar.text, TEXT).right)), 0, TEXT)]);
   });
 }
 
@@ -429,11 +431,12 @@ function drawNumerals(anchors: Anchor[], { chords, links = [] }: Annotations, sk
     return found ? [{ key, x, ...found, width: numeralWidth(found.label) }] : [];
   });
   if (!labels.length) return;
-  const areas = labels.flatMap(({ x, area }) => {
-    if (!area) return [];
+  const areas = labels.reduceRight<{ x: number; area: string; width: number }[]>((right, { x, area }) => {
+    if (!area) return right;
     const width = measureText(area, AREA).right;
-    return [{ x: Math.min(x, end - width), area, width }];
-  });
+    const limit = right.length ? right[0].x - 1 : end;
+    return [{ x: Math.min(x, limit - width), area, width }, ...right];
+  }, []);
   const lowest = (across: { x: number; width: number }[]) => Math.max(4.6, ...across.map(({ x, width }) => skyline.below(x, x + width))) + 0.6;
   const areaLine = lowest(areas) + AREA * 0.75;
   keep(areas.map(({ x, area }) => textShape("numeral", area, x, areaLine, AREA, "area")));
