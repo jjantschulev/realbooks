@@ -4,7 +4,7 @@ import { ticksOf } from "./duration.ts";
 import { parsePitch, pitchClass, type Pitch } from "./pitch.ts";
 import { spansOf } from "./timeline.ts";
 
-export const TONES = { chord: "Chord tone", tension: "Tension", outside: "Passing note" } as const;
+export const TONES = { inside: "Chord tone", outside: "Not a chord tone" } as const;
 export type Tone = keyof typeof TONES;
 
 const TENSIONS: Record<Family, number[]> = {
@@ -15,11 +15,12 @@ const TENSIONS: Record<Family, number[]> = {
   diminished: [2, 5, 8, 11],
 };
 
-export function toneOf(pitch: Pitch, chord: Chord): Tone {
-  const distance = (pitchClass(pitch) - pitchClass(chord.root) + 12) % 12;
-  if (chord.core.includes(distance) || (chord.bass && pitchClass(chord.bass) === pitchClass(pitch))) return "chord";
-  return [...chord.written, ...TENSIONS[chord.family], ...(chord.sus ? [4] : [])].includes(distance) ? "tension" : "outside";
-}
+const above = (pitch: Pitch, { root }: Chord) => (pitchClass(pitch) - pitchClass(root) + 12) % 12;
+
+export const isChordTone = (pitch: Pitch, chord: Chord) =>
+  [...chord.core, ...chord.written].includes(above(pitch, chord)) || (chord.bass !== undefined && pitchClass(chord.bass) === pitchClass(pitch));
+
+export const clashes = (pitch: Pitch, chord: Chord) => !isChordTone(pitch, chord) && ![...TENSIONS[chord.family], ...(chord.sus ? [4] : [])].includes(above(pitch, chord));
 
 export function tonesOf(chart: Chart): Map<string, Tone> {
   const tones = new Map<string, Tone>();
@@ -28,7 +29,7 @@ export function tonesOf(chart: Chart): Map<string, Tone> {
     (chart.bars[bar].notes ?? []).forEach((event, index) => {
       const span = spans.findLast(({ at }) => at <= tick);
       const chord = span && parseChord(span.symbol);
-      if (chord && isNote(event)) tones.set(`${bar}:${index}`, toneOf(parsePitch(event.pitch), chord));
+      if (chord && isNote(event)) tones.set(`${bar}:${index}`, isChordTone(parsePitch(event.pitch), chord) ? "inside" : "outside");
       tick += ticksOf(event.duration);
     });
   });
