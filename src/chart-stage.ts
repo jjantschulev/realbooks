@@ -9,7 +9,7 @@ import { editor } from "./editor";
 import { meters, type Chart, type ChordEvent } from "./music/chart";
 import { spansOf } from "./music/timeline";
 import { intervalTo, transposeChart } from "./music/transpose";
-import { applyChanges, transposeChanges, type Variation } from "./music/variation";
+import { applyChanges, toOriginalKey, toReadingKey, type Variation } from "./music/variation";
 import { scanImage } from "./pager";
 import { analysisPanel, bandPanel, keyPanel, minorOf, prettyKey } from "./panels";
 import { bandSettings, practice, practiceOf, setPractice, SHEET_MODES, sheetSettings, type SheetMode } from "./settings";
@@ -64,7 +64,7 @@ export const chartStage = (song: Song, file: SongChart, startVariation: string |
   }
 
   function compose() {
-    chart = transposeChart(applyChanges(file.chart, variation()?.chords ?? {}), key());
+    chart = applyChanges(transposeChart(file.chart, key()), toReadingKey(variation()?.chords ?? {}, intervalTo(file.chart.key, key())));
     reading = read(chart);
     draw();
     void player.change(session()).catch(soundsFailed);
@@ -210,7 +210,7 @@ export const chartStage = (song: Song, file: SongChart, startVariation: string |
     popovers.close();
     editing = editor(variation()!.name, {
       change(bar: number, chords: ChordEvent[]) {
-        const home = transposeChanges({ [bar]: chords }, intervalTo(key(), file.chart.key));
+        const home = toOriginalKey({ [bar]: chords }, intervalTo(key(), file.chart.key));
         update({ chords: { ...variation()!.chords, ...home } });
         compose();
       },

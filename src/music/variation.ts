@@ -1,6 +1,6 @@
 import type { Bar, Chart, ChordEvent } from "./chart.ts";
 import { meters } from "./chart.ts";
-import { parseChord, transposeSymbol } from "./chord.ts";
+import { parseChord, shiftSymbol, transposeSymbol } from "./chord.ts";
 import { TICKS } from "./duration.ts";
 import type { Interval } from "./pitch.ts";
 import { spansOf } from "./timeline.ts";
@@ -22,8 +22,11 @@ export function applyChanges(chart: Chart, changes: Changes): Chart {
 export const chordsIn = (chart: Chart, bar: number): ChordEvent[] =>
   spansOf(chart)[bar].map(({ at, symbol, optional }) => ({ beat: at / TICKS + 1, symbol, ...(optional && { optional }) }));
 
-export const transposeChanges = (changes: Changes, interval: Interval): Changes =>
-  Object.fromEntries(Object.entries(changes).map(([bar, chords]) => [bar, chords.map((chord) => ({ ...chord, symbol: transposeSymbol(chord.symbol, interval) }))]));
+const mapSymbols = (changes: Changes, move: (symbol: string) => string): Changes =>
+  Object.fromEntries(Object.entries(changes).map(([bar, chords]) => [bar, chords.map((chord) => ({ ...chord, symbol: move(chord.symbol) }))]));
+
+export const toReadingKey = (changes: Changes, interval: Interval) => mapSymbols(changes, (symbol) => transposeSymbol(symbol, interval));
+export const toOriginalKey = (changes: Changes, interval: Interval) => mapSymbols(changes, (symbol) => shiftSymbol(symbol, interval));
 
 const NAME_LIMIT = 60;
 
