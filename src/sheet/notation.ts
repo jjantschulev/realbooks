@@ -22,7 +22,7 @@ export type Item = {
   tiedIn: boolean;
 };
 export type ChordMark = { chord: number; tick: number; symbol: string; parens: Parens };
-export type Measure = { index: number; meter: Meter; items: Item[]; triplets: Item[][]; chords: ChordMark[]; repeatsChord: boolean };
+export type Measure = { index: number; meter: Meter; items: Item[]; triplets: Item[][]; chords: ChordMark[]; beats: number[]; repeatsChord: boolean };
 
 const TOP_LINE = 38;
 const MIDDLE = 2;
@@ -120,13 +120,22 @@ export function notate(chart: Chart): Measure[] {
     const isPushed = !lands && only?.continued === true && held.length > 1 && held.at(-1)!.ticks <= TICKS / 2;
     const marks = spans[index].map((span, chord) => ({ ...span, chord })).filter(({ continued }) => !continued || (others.length === 0 && !isPushed));
     return {
-      index, meter, items, triplets, repeatsChord,
+      index, meter, items, triplets, repeatsChord, beats: [],
       chords: marks.map(({ chord, at, symbol, optional }, place) => ({
         chord, tick: at, symbol,
         parens: { open: optional && !marks[place - 1]?.optional, close: optional && !marks[place + 1]?.optional },
       })),
     };
   });
+}
+
+export const chordsOnly = (measure: Measure): Measure => ({ ...measure, items: [], triplets: [], beats: beatsToCount(measure) });
+
+function beatsToCount({ chords, meter: { time, ticks }, repeatsChord }: Measure): number[] {
+  const even = chords.length > 0 && chords.every(({ tick }, at) => tick === (at * ticks) / chords.length);
+  if (even || repeatsChord || ticks < barTicks(time)) return [];
+  const beat = time.endsWith("/8") ? TICKS * 1.5 : TICKS;
+  return Array.from({ length: ticks / beat }, (_, at) => at * beat).filter((tick) => !chords.some((chord) => chord.tick === tick));
 }
 
 const opensRepeat = ({ repeat }: Bar) => repeat === "start" || repeat === "both";

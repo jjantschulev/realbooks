@@ -11,7 +11,7 @@ Each module only knows the ones above it.
 | Folder | Job | Main entry |
 | --- | --- | --- |
 | `src/music` | The chart format, chords, keys, transposition, harmonic analysis, reharmonisation ideas, words under notes | `chart.ts` |
-| `src/sheet` | Turns a chart into an SVG page and keeps every symbol apart | `engrave.ts`, `fit.ts` |
+| `src/sheet` | Turns a chart into an SVG page and keeps every symbol apart. `paper.ts` holds the two sorts of paper: staves with the melody, and boxes with only the chords | `engrave.ts`, `fit.ts` |
 | `src/band` | Turns a chart into a bass line and drums, and plays them | `arrange.ts`, `player.ts` |
 | `src/*.ts` | The app: home, viewer, chart screen, editor, account, offline storage | `main.ts` |
 | `worker` | Sign-in with Whop, sync, `/pages/…` from R2, `/api/charts/…` from D1 | `index.ts` |

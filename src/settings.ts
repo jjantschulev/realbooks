@@ -10,7 +10,7 @@ export type SheetMode = (typeof SHEET_MODES)[number];
 export const scanDisplay = createStore("settings", 1, group({ mode: oneOf(DISPLAY_MODES, "fit") }));
 export const sheetDisplay = createStore("sheet", 1, group({ mode: oneOf(SHEET_MODES, "fit") }));
 
-export const layers = savedGroup("layers", { functions: flag(false), tones: flag(false), alternates: flag(false), lyrics: flag(false) });
+export const layers = savedGroup("layers", { melody: flag(true), functions: flag(false), tones: flag(false), alternates: flag(false), lyrics: flag(false) });
 export type Layers = ReturnType<typeof layers.get>;
 
 export const bandSettings = savedGroup("band", {

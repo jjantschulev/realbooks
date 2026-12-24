@@ -20,22 +20,23 @@ export function keyPanel(original: string, current: string, choose: (key: string
 const legend = (names: Record<string, string>) => h("div", { className: "legend" }, ...Object.entries(names).map(([tone, name]) => h("span", { className: `tone-${tone}` }, name)));
 
 export function layersPanel(chart: Chart, words: { exist: boolean; edit?: () => void }) {
-  const { functions, tones, alternates, lyrics } = layers.get();
-  const set = (change: Partial<Layers>) => layers.update((state) => ({ ...state, ...change }));
-  return [
-    row("Chord functions", toggle("Chord functions", functions, (on) => set({ functions: on }))),
-    legend(ROLES),
-    row("Melody notes", toggle("Melody notes", tones, (on) => set({ tones: on }))),
-    legend(TONES),
-    ...(hasAlternates(chart) ? [row("Alternate chords", toggle("Alternate chords", alternates, (on) => set({ alternates: on })))] : []),
-    ...(chart.alternatesNote ? [h("p", { className: "hint" }, chart.alternatesNote)] : []),
+  const onOff = (name: string, layer: keyof Layers) => toggle(name, layers.get()[layer], (on) => layers.update((state) => ({ ...state, [layer]: on })));
+  const show = (name: string, layer: keyof Layers) => row(name, onOff(name, layer));
+  const onNotes = h("div", { className: "nested" },
     ...(words.exist || words.edit ? [row("Lyrics",
       words.edit ? h("button", { className: "text", textContent: words.exist ? "Edit" : "Add", ariaLabel: "Edit lyrics", onclick: words.edit }) : null,
-      toggle("Lyrics", lyrics, (on) => {
-        set({ lyrics: on });
-        if (on && !words.exist) words.edit?.();
-      }),
+      words.exist ? onOff("Lyrics", "lyrics") : null,
     )] : []),
+    show("Note colours", "tones"),
+    legend(TONES),
+  );
+  return [
+    show("Melody", "melody"),
+    onNotes,
+    ...(hasAlternates(chart) ? [show("Alternate chords", "alternates")] : []),
+    ...(chart.alternatesNote ? [h("p", { className: "hint" }, chart.alternatesNote)] : []),
+    show("Chord functions", "functions"),
+    legend(ROLES),
   ];
 }
 
