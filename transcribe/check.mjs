@@ -8,6 +8,7 @@ const { MAJOR_KEYS } = await import(`${root}/src/music/key.ts`);
 const { transposeChart } = await import(`${root}/src/music/transpose.ts`);
 const { playOrder } = await import(`${root}/src/music/timeline.ts`);
 const { read, engrave, narrowest } = await import(`${root}/src/sheet/engrave.ts`);
+const { alternatesOf } = await import(`${root}/src/sheet/annotate.ts`);
 const { toSvg } = await import(`${root}/src/sheet/paint.ts`);
 const { overlaps } = await import(`${root}/test/overlaps.ts`);
 
@@ -21,10 +22,11 @@ if (problems.length) {
   console.log(`${problems.length} PROBLEMS\n` + problems.join("\n"));
   process.exit(1);
 }
-const reading = read(chart);
+const reading = read(chart, { alternates: alternatesOf(chart) });
 const bumps = new Set();
 for (const key of MAJOR_KEYS) for (const width of [60, 100, 130]) {
-  const moved = read(transposeChart(chart, key));
+  const transposed = transposeChart(chart, key);
+  const moved = read(transposed, { alternates: alternatesOf(transposed) });
   overlaps(engrave(moved, { width: Math.max(width, narrowest(moved)) })).forEach((hit) => bumps.add(`${key} at width ${width}: ${hit}`));
 }
 console.log(bumps.size ? `OVERLAPS (report these, they are renderer bugs)\n${[...bumps].slice(0, 8).join("\n")}` : "valid, no overlaps in any key");
@@ -63,7 +65,7 @@ if (existsSync(layoutPath)) {
   for (let i = 0; i < pairs.length; i += 2) {
     const html = pairs.slice(i, i + 2).map(({ image, bars, name }) => {
       const line = engrave(reading, { width: Math.max(104, narrowest(reading)), lines: [{ bars, slots: 1 }] });
-      const clipped = { ...line, shapes: line.shapes.filter(({ role }) => role !== "title") };
+      const clipped = { ...line, shapes: line.shapes.filter(({ role }) => role !== "credit") };
       const top = Math.min(...clipped.shapes.map(({ box }) => box.top));
       const svg = toSvg({ ...clipped, height: line.height - top }, { x: 3, y: 1 }).replace(/viewBox="(\S+) (\S+) /, (_, x) => `viewBox="${x} ${top - 1} `);
       return `<div class="label">SCAN ${name}</div><img src="data:image/png;base64,${readFileSync(image).toString("base64")}"><div class="label">OURS bars ${bars[0]} to ${bars.at(-1)}</div>${svg}`;

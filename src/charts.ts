@@ -1,11 +1,12 @@
 import type { Song } from "./catalog";
 import type { Chart } from "./music/chart";
 import type { Variation } from "./music/variation";
+import { strings } from "./schema";
 import { createStore } from "./storage";
 
 export type SongChart = { chart: Chart; variations: Variation[] };
 
-const charted = createStore<string[]>("charts", 1, [], (value): value is string[] => Array.isArray(value) && value.every((item) => typeof item === "string"));
+const charted = createStore("charts", 1, strings);
 
 export const onCharted = charted.subscribe;
 export const hasChart = (song: Song) => charted.get().includes(song.slug);

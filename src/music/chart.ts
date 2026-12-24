@@ -31,6 +31,7 @@ export type Bar = {
   text?: string;
   break?: true;
   chords?: ChordEvent[];
+  alternates?: ChordEvent[];
   notes?: Event[];
 };
 
@@ -43,8 +44,11 @@ export type Chart = {
   time: string;
   feel: string;
   tempo: number;
+  alternatesNote?: string;
   bars: Bar[];
 };
+
+export const hasAlternates = ({ bars }: Chart) => bars.some(({ alternates }) => alternates);
 
 export const isNote = (event: Event): event is Note => "pitch" in event;
 
@@ -68,11 +72,13 @@ export function meters(chart: Chart): Meter[] {
 }
 
 const FIELDS: Record<string, string[]> = {
-  chart: ["song", "title", "composer", "source", "key", "time", "feel", "tempo", "bars"],
-  bar: ["pickup", "section", "key", "time", "repeat", "ending", "barline", "segno", "coda", "toCoda", "fine", "jump", "afterSolos", "text", "break", "chords", "notes"],
+  chart: ["song", "title", "composer", "source", "key", "time", "feel", "tempo", "alternatesNote", "bars"],
+  bar: ["pickup", "section", "key", "time", "repeat", "ending", "barline", "segno", "coda", "toCoda", "fine", "jump", "afterSolos", "text", "break", "chords", "alternates", "notes"],
   note: ["pitch", "rest", "duration", "tie", "optional", "grace", "marks"],
   chord: ["beat", "symbol", "optional"],
 };
+
+const rowsOf = ({ chords, alternates }: Bar) => [["chord", chords], ["alternate", alternates]] as const;
 
 const TIME = /^\d{1,2}\/(2|4|8)$/;
 
@@ -118,12 +124,14 @@ export function problemsIn(chart: Chart): string[] {
       event.grace?.forEach((pitch) => attempt(spot, () => parsePitch(pitch)));
       event.marks?.forEach((mark) => check(MARKS.includes(mark), spot, `unknown mark "${mark}"`));
     });
-    (bar.chords ?? []).forEach((chord, at, all) => {
-      const spot = `${where} chord ${at + 1}`;
-      known(chord, "chord", spot);
-      attempt(spot, () => parseChord(chord.symbol));
-      check(chord.beat >= 1 && (at === 0 || chord.beat > all[at - 1].beat), spot, "beats must start at 1 and rise");
-    });
+    for (const [kind, chords = []] of rowsOf(bar)) {
+      chords.forEach((chord, at) => {
+        const spot = `${where} ${kind} ${at + 1}`;
+        known(chord, "chord", spot);
+        attempt(spot, () => parseChord(chord.symbol));
+        check(chord.beat >= 1 && (at === 0 || chord.beat > chords[at - 1].beat), spot, "beats must start at 1 and rise");
+      });
+    }
   });
   if (problems.length) return problems;
 
@@ -143,7 +151,7 @@ export function problemsIn(chart: Chart): string[] {
         check(contiguous && whole, where, "has an incomplete triplet");
       }
     }
-    (bar.chords ?? []).forEach((chord) => check((chord.beat - 1) * TICKS < ticks, where, `chord ${chord.symbol} on beat ${chord.beat} is outside the bar`));
+    for (const [kind, chords = []] of rowsOf(bar)) chords.forEach(({ beat, symbol }) => check((beat - 1) * TICKS < ticks, where, `${kind} ${symbol} on beat ${beat} is outside the bar`));
   });
   chart.bars.forEach((bar, index) => {
     const lands = bar.section || bar.repeat === "start" || bar.repeat === "both" || bar.coda || (bar.ending && chart.bars[index - 1]?.ending !== bar.ending);

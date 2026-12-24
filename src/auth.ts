@@ -1,12 +1,7 @@
+import { group, when } from "./schema";
 import { createStore } from "./storage";
 
-const auth = createStore<{ password: string | null }>(
-  "auth",
-  1,
-  { password: null },
-  (value): value is { password: string | null } =>
-    typeof value === "object" && value !== null && ["string", "object"].includes(typeof (value as { password: unknown }).password),
-);
+const auth = createStore("auth", 1, group({ password: when((value): value is string | null => typeof value === "string", null) }));
 
 const YEAR = 60 * 60 * 24 * 365;
 

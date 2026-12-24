@@ -6,7 +6,7 @@ import type { Song } from "./catalog";
 import { removeVariation, saveVariation, type SongChart } from "./charts";
 import { h, icon } from "./dom";
 import { editor } from "./editor";
-import { meters, type Chart, type ChordEvent } from "./music/chart";
+import { hasAlternates, meters, type Chart, type ChordEvent } from "./music/chart";
 import { spansOf } from "./music/timeline";
 import { intervalTo, transposeChart } from "./music/transpose";
 import { applyChanges, toOriginalKey, toReadingKey, type Variation } from "./music/variation";
@@ -69,13 +69,13 @@ export const chartStage = (song: Song, file: SongChart, startVariation: string |
   }
 
   function draw() {
-    const { mode, functions, tones } = sheetSettings.get();
+    const { mode, functions, tones, alternates } = sheetSettings.get();
     host.element.dataset.mode = mode;
     if (mode === "compare") images.forEach(({ load }) => load());
     const size = { width: pane.clientWidth, height: pane.clientHeight };
     if (!size.width || !size.height) return;
     const marks = annotate(chart);
-    const reading = read(chart, { ...(tones && { notes: marks.notes }), ...(functions && { chords: marks.chords, links: marks.links }) });
+    const reading = read(chart, { ...(tones && { notes: marks.notes }), ...(functions && { chords: marks.chords, links: marks.links }), ...(alternates && { alternates: marks.alternates }) });
     print = mode === "fill" ? printToWidth(reading, size.width) : printToFit(reading, size);
     const { page, space, margin } = print;
     ink.innerHTML = toSvg(page, margin);
@@ -147,15 +147,15 @@ export const chartStage = (song: Song, file: SongChart, startVariation: string |
     popovers.close();
     setPractice(song.slug, { key: value });
   })));
-  popovers.attach(analysis, analysisMenu, () => analysisMenu.replaceChildren(...analysisPanel()));
+  popovers.attach(analysis, analysisMenu, () => analysisMenu.replaceChildren(...analysisPanel(chart)));
   const tools = [play, band, h("span", { className: "gap" }), keys, analysis, pencil, bandMenu, keyMenu, analysisMenu];
 
   function label() {
-    const { functions, tones } = sheetSettings.get();
+    const { functions, tones, alternates } = sheetSettings.get();
     band.replaceChildren(h("span", {}, groove().name), h("small", {}, `♩ = ${tempo()}`));
     keys.replaceChildren(h("span", {}, prettyKey(key())), h("small", {}, minorOf(key())));
     keys.classList.toggle("on", key() !== file.chart.key);
-    analysis.classList.toggle("on", functions || tones);
+    analysis.classList.toggle("on", functions || tones || (alternates && hasAlternates(file.chart)));
     refresh();
   }
 

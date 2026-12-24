@@ -1,6 +1,6 @@
 import { spot } from "../music/changes.ts";
 import { TICKS } from "../music/duration.ts";
-import { chordWidth } from "./chordtext.ts";
+import { ALTERNATE, chordWidth } from "./chordtext.ts";
 import { glyph, measureText, type GlyphName } from "./metrics.ts";
 import type { Item, Measure } from "./notation.ts";
 
@@ -30,11 +30,13 @@ export const rightOf = (item: Item) => glyph(symbolOf(item)).right + tailOf(item
 
 export const numeralWidth = (label = "") => measureText(label, NUMERAL).right;
 
-export type Labels = Map<string, { label: string }>;
+export type Alternate = { tick: number; symbol: string };
+export type Above = { chords?: Map<string, { label: string }>; alternates?: Map<number, Alternate[]> };
 export type Spacing = { minimum: number; comfortable: number; place: (width: number) => Map<number, number> };
 
-export function spaceOut({ index, items, chords, meter }: Measure, labels?: Labels): Spacing {
-  const ticks = [...new Set([...items.map(({ tick }) => tick), ...chords.map(({ tick }) => tick), 0])].sort((a, b) => a - b);
+export function spaceOut({ index, items, chords, meter }: Measure, above: Above = {}): Spacing {
+  const alternates = above.alternates?.get(index) ?? [];
+  const ticks = [...new Set([...items.map(({ tick }) => tick), ...chords.map(({ tick }) => tick), ...alternates.map(({ tick }) => tick), 0])].sort((a, b) => a - b);
   const stops = [...ticks, meter.ticks];
   const columnOf = new Map(stops.map((tick, column) => [tick, column]));
   const lead = LEAD + (items[0]?.tick === 0 ? leftOf(items[0]) : 0);
@@ -44,11 +46,13 @@ export function spaceOut({ index, items, chords, meter }: Measure, labels?: Labe
     const next = items[at + 1];
     needs.push({ from: columnOf.get(item.tick)!, to: next ? columnOf.get(next.tick)! : stops.length - 1, distance: rightOf(item) + NOTE_GAP + (next ? leftOf(next) : 0) });
   });
-  chords.forEach(({ chord, tick, symbol, parens }, at) => {
-    const next = chords[at + 1];
-    const width = Math.max(chordWidth(symbol, parens), numeralWidth(labels?.get(spot(index, chord))?.label));
-    needs.push({ from: columnOf.get(tick)!, to: next ? columnOf.get(next.tick)! : stops.length - 1, distance: width + (next ? CHORD_GAP : CHORD_GAP / 2) });
-  });
+  const reserve = (row: { tick: number; width: number }[]) =>
+    row.forEach(({ tick, width }, at) => {
+      const next = row[at + 1];
+      needs.push({ from: columnOf.get(tick)!, to: next ? columnOf.get(next.tick)! : stops.length - 1, distance: width + (next ? CHORD_GAP : CHORD_GAP / 2) });
+    });
+  reserve(chords.map(({ chord, tick, symbol, parens }) => ({ tick, width: Math.max(chordWidth(symbol, { parens }), numeralWidth(above.chords?.get(spot(index, chord))?.label)) })));
+  reserve(alternates.map(({ tick, symbol }) => ({ tick, width: chordWidth(symbol, { scale: ALTERNATE }) })));
   needs.sort((a, b) => a.to - a.from - (b.to - b.from));
 
   const natural = stops.slice(1).map((stop, at) => QUARTER * Math.sqrt((stop - stops[at]) / TICKS));

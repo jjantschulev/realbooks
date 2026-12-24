@@ -1,5 +1,6 @@
 import type { Catalog, Scan, Song } from "./catalog";
 import { hasChart } from "./charts";
+import { when } from "./schema";
 import { createStore } from "./storage";
 
 export const CHART = "chart";
@@ -23,7 +24,7 @@ const isLibrary = (value: unknown): value is Library =>
   (value as Library).places !== null &&
   Object.values((value as Library).places).every(isPlace);
 
-export const library = createStore<Library>("library", 2, { favourites: [], recent: [], places: {} }, isLibrary);
+export const library = createStore("library", 2, when(isLibrary, { favourites: [], recent: [], places: {} }));
 
 export const isFavourite = (song: Song) => library.get().favourites.includes(song.slug);
 
