@@ -1,7 +1,7 @@
 import { pagePath, type Book } from "./books";
 import type { Catalog, Scan } from "./catalog";
 import { h, icon } from "./dom";
-import { DISPLAY_MODES, settings, type DisplayMode } from "./settings";
+import { DISPLAY_MODES, scanDisplay, type DisplayMode } from "./settings";
 import type { MakeStage } from "./stage";
 
 const PRELOAD = 2;
@@ -13,7 +13,7 @@ export const pager = (catalog: Catalog, scan: Scan, startPage: number): MakeStag
   const slides = Array.from({ length: book.pages }, (_, i) => slide(book, i + 1));
   const element = h("div", { className: "pager" }, ...slides.map((each) => each.element));
 
-  const mode = () => settings.get().mode;
+  const mode = () => scanDisplay.get().mode;
   const slideWidth = () => slides[0].element.getBoundingClientRect().width;
   const clamp = (page: number) => Math.min(Math.max(page, 1), book.pages);
   const jump = (page: number, behavior: ScrollBehavior = "smooth") => element.scrollTo({ left: (clamp(page) - 1) * slideWidth(), behavior });
@@ -51,7 +51,7 @@ export const pager = (catalog: Catalog, scan: Scan, startPage: number): MakeStag
 
   const keepPage = new ResizeObserver(() => jump(current, "instant"));
   keepPage.observe(element);
-  const unsubscribe = settings.subscribe(() => {
+  const unsubscribe = scanDisplay.subscribe(() => {
     show(current);
     requestAnimationFrame(() => jump(current, "instant"));
   });
@@ -62,7 +62,7 @@ export const pager = (catalog: Catalog, scan: Scan, startPage: number): MakeStag
     heading: () => ({ title: (catalog.scanAt(book, current) ?? scan).song.title, subtitle: `${book.name} · ${current} of ${book.pages}` }),
     display: () => ({
       icon: mode(),
-      items: DISPLAY_MODES.map((option) => ({ label: MODES[option], leading: icon(option), checked: option === mode(), select: () => settings.set({ mode: option }) })),
+      items: DISPLAY_MODES.map((option) => ({ label: MODES[option], leading: icon(option), checked: option === mode(), select: () => scanDisplay.set({ mode: option }) })),
     }),
     advance,
     destroy() {

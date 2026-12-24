@@ -2,7 +2,7 @@ const SHELL = "shell-v2";
 const PAGES = "pages-v2";
 const DATA = "data-v1";
 const SOUNDS = "sounds-v1";
-const PATIENCE = 4000;
+const PATIENCE = 2000;
 
 self.addEventListener("install", () => self.skipWaiting());
 
@@ -19,10 +19,11 @@ self.addEventListener("fetch", (event) => {
   const { request } = event;
   const url = new URL(request.url);
   if (request.method !== "GET" || url.origin !== location.origin) return;
-  if (url.pathname.startsWith("/pages/")) return event.respondWith(cacheFirst(PAGES, request));
+  if (url.pathname.startsWith("/auth/")) return;
+  if (url.pathname.startsWith("/pages/")) return event.respondWith(caches.open(PAGES).then((kept) => kept.match(request)).then((page) => page ?? fetch(request)));
   if (url.pathname.startsWith("/sounds/")) return event.respondWith(cacheFirst(SOUNDS, request));
   if (url.pathname.startsWith("/assets/")) return event.respondWith(cacheFirst(SHELL, request));
-  if (url.pathname.startsWith("/api/")) return event.respondWith(networkFirst(DATA, request, url.pathname));
+  if (url.pathname.startsWith("/api/charts")) return event.respondWith(networkFirst(DATA, request, url.pathname));
   if (request.mode === "navigate") return event.respondWith(networkFirst(SHELL, request, "/"));
 });
 

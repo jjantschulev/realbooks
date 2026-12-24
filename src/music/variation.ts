@@ -7,6 +7,15 @@ import { spansOf } from "./timeline.ts";
 
 export type Changes = Record<string, ChordEvent[]>;
 export type Variation = { id: string; name: string; chords: Changes };
+export type SharedVariation = Variation & { author: { name: string; picture: string | null }; mine: boolean };
+
+export const rewriteChords = (chart: Chart, changes: Changes): Chart => ({
+  ...chart,
+  bars: chart.bars.map(({ chords, ...bar }, index): Bar => {
+    const printed = changes[index] ?? chords;
+    return printed?.length ? { ...bar, chords: printed } : bar;
+  }),
+});
 
 export function applyChanges(chart: Chart, changes: Changes): Chart {
   const spans = spansOf(chart);
@@ -28,10 +37,14 @@ const mapSymbols = (changes: Changes, move: (symbol: string) => string): Changes
 export const toReadingKey = (changes: Changes, interval: Interval) => mapSymbols(changes, (symbol) => transposeSymbol(symbol, interval));
 export const toOriginalKey = (changes: Changes, interval: Interval) => mapSymbols(changes, (symbol) => shiftSymbol(symbol, interval));
 
-const NAME_LIMIT = 60;
+export const NAME_LIMIT = 60;
 
 export function problemsInVariation(chart: Chart, { name, chords }: Omit<Variation, "id">): string[] {
   if (typeof name !== "string" || !name.trim() || name.length > NAME_LIMIT) return [`the name must have 1 to ${NAME_LIMIT} characters`];
+  return problemsInChanges(chart, chords);
+}
+
+function problemsInChanges(chart: Chart, chords: Changes): string[] {
   if (typeof chords !== "object" || chords === null || Array.isArray(chords)) return ["the chords must be grouped by bar"];
   const timing = meters(chart);
   return Object.entries(chords).flatMap(([bar, events]) => {

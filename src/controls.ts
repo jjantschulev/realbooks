@@ -28,6 +28,13 @@ export function segments<T>(label: string, options: { name: string; value: T }[]
 
 type Range = { label: string; min: number; max: number; step: number; value: number; change: (value: number) => void };
 
+function restore<T>(label: string, original: T, value: T, change: (value: T) => void) {
+  const button = h("button", { className: "nudge restore", ariaLabel: `Original ${label}`, onclick: () => change(original) }, icon("retry"));
+  const compare = (next: T) => void (button.disabled = next === original);
+  compare(value);
+  return { button, compare };
+}
+
 export function slider({ label, min, max, step, value, change }: Range) {
   const input = h("input", { type: "range", ariaLabel: label, min: String(min), max: String(max), step: String(step) });
   input.value = String(value);
@@ -35,21 +42,29 @@ export function slider({ label, min, max, step, value, change }: Range) {
   return input;
 }
 
-export function stepper({ label, min, max, step, value, change }: Range) {
+export function stepper({ label, min, max, step, value, original, change }: Range & { original: number }) {
+  const back = restore(label, original, value, (next) => set(next));
   const shown = h("output", {}, String(value));
   const input = slider({ label, min, max, step, value, change: (next) => set(next) });
   const set = (next: number) => {
     const inside = Math.min(max, Math.max(min, next));
     shown.textContent = String(inside);
     input.value = String(inside);
+    back.compare(inside);
     change(inside);
   };
   const nudge = (name: "minus" | "plus", by: number) => h("button", { className: "nudge", ariaLabel: by < 0 ? `Less ${label}` : `More ${label}`, onclick: () => set(Number(input.value) + by) }, icon(name));
-  return [nudge("minus", -step), input, nudge("plus", step), shown];
+  return [nudge("minus", -step), input, nudge("plus", step), shown, back.button];
 }
 
-export function choice<T extends string>(label: string, options: { name: string; value: T }[], value: T, change: (value: T) => void) {
-  const select = h("select", { ariaLabel: label, onchange: () => change(select.value as T) }, ...options.map((option) => h("option", { value: option.value, textContent: option.name })));
+export function choice<T extends string>(label: string, options: { name: string; value: T }[], value: T, original: T, change: (value: T) => void) {
+  const set = (next: T) => {
+    select.value = next;
+    back.compare(next);
+    change(next);
+  };
+  const back = restore(label, original, value, set);
+  const select = h("select", { ariaLabel: label, onchange: () => set(select.value as T) }, ...options.map((option) => h("option", { value: option.value, textContent: option.name })));
   select.value = value;
-  return select;
+  return [select, back.button];
 }

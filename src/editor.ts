@@ -4,7 +4,7 @@ import { NO_CHORD, parseChord } from "./music/chord";
 import { TICKS } from "./music/duration";
 import { nameOf, parsePitch, pitchClass } from "./music/pitch";
 import { ideasFor, replaceChord } from "./music/reharm";
-import { chordsIn } from "./music/variation";
+import { chordsIn, NAME_LIMIT } from "./music/variation";
 import { chordLabel } from "./sheet/chordtext";
 
 const ROOTS = ["C", "Db", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"];
@@ -14,14 +14,18 @@ type Actions = {
   change: (bar: number, chords: ChordEvent[]) => void;
   reset: (bar: number) => void;
   select: (bar: number, index: number) => void;
-  rename: (name: string) => void;
-  remove: () => void;
   done: () => void;
 };
 type View = { chart: Chart; bar: number; index: number; isChanged: boolean };
 
-export function editor(name: string, { change, reset, select, rename, remove, done }: Actions) {
-  const input = h("input", { className: "name", value: name, maxLength: 60, ariaLabel: "Variation name", oninput: () => input.value.trim() && rename(input.value) });
+export function variationHeading(name: string, { rename, remove }: { rename: (name: string) => void; remove: () => void }) {
+  const input = h("input", { className: "name", value: name, maxLength: NAME_LIMIT, ariaLabel: "Variation name", oninput: () => input.value.trim() && rename(input.value) });
+  return [input, h("button", { className: "nudge danger", ariaLabel: "Delete variation", onclick: remove }, icon("trash"))];
+}
+
+export const plainHeading = (name: string) => [h("strong", { className: "name" }, name)];
+
+export function editor(heading: HTMLElement[], { change, reset, select, done }: Actions) {
   const beats = h("div", { className: "beats" });
   const ideas = h("div", { className: "ideas" });
   const pad = h("div", { className: "pad" });
@@ -33,7 +37,7 @@ export function editor(name: string, { change, reset, select, rename, remove, do
   const element = h(
     "div",
     { className: "editor" },
-    h("div", { className: "line" }, input, h("button", { className: "nudge danger", ariaLabel: "Delete variation", onclick: remove }, icon("trash")), h("button", { className: "done", textContent: "Done", onclick: done })),
+    h("div", { className: "line" }, ...heading, h("button", { className: "done", textContent: "Done", onclick: done })),
     h("div", { className: "line" }, before, position, after, beats, erase, undo),
     ideas,
     pad,

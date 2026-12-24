@@ -2,7 +2,8 @@ import { search, type Catalog, type Song } from "./catalog";
 import { hasChart, onCharted } from "./charts";
 import { h, icon } from "./dom";
 import { FILTERS, type Filter } from "./filters";
-import { isFavourite, library, toggleFavourite } from "./library";
+import { favourites, favouriteSongs, isFavourite, places, recentSongs, toggleFavourite } from "./library";
+import { profile } from "./profile";
 import { limitName, pickRandom, RANDOM_LIMITS, randomSettings } from "./random";
 
 type Open = (song: Song) => void;
@@ -42,7 +43,9 @@ export function home(catalog: Catalog, open: Open) {
     { className: "limit", ariaLabel: "Random from", onchange: () => randomSettings.set({ top: Number(limit.value) }) },
     ...RANDOM_LIMITS.map((top) => h("option", { value: String(top), textContent: limitName(top) })),
   );
-  limit.value = String(randomSettings.get().top);
+  const showLimit = () => void (limit.value = String(randomSettings.get().top));
+  randomSettings.subscribe(showLimit);
+  showLimit();
 
   const browsing = () => input.value.trim() !== "" || active.size > 0;
   const visible = () =>
@@ -76,22 +79,25 @@ export function home(catalog: Catalog, open: Open) {
     render();
     input.focus();
   };
-  library.subscribe(render);
+  favourites.subscribe(render);
+  places.subscribe(render);
   onCharted(render);
   render();
 
+  const me = profile();
   const element = h(
     "div",
     { className: "home" },
     h(
       "header",
       {},
-      h("div", { className: "title-row" }, h("h1", {}, "Real Books"), h("div", { className: "randomizer" }, limit, shuffle)),
+      h("div", { className: "title-row" }, h("h1", {}, "Real Books"), h("div", { className: "randomizer" }, limit, shuffle, me.button), me.panel),
       h("label", { className: "search" }, icon("search"), input, clear),
       h("nav", { className: "filters" }, ...chips),
     ),
     content,
   );
+  me.guard(element);
   content.addEventListener("scroll", () => element.classList.toggle("scrolled", content.scrollTop > 0), { passive: true });
   return { element, random };
 }
@@ -102,11 +108,9 @@ function results(songs: Song[], open: Open) {
 }
 
 function saved(catalog: Catalog, open: Open) {
-  const { favourites, recent } = library.get();
-  const songsOf = (slugs: string[]) => slugs.flatMap((slug) => catalog.song(slug) ?? []);
   return [
-    section("Favourites", songsOf(favourites), open),
-    section("Recent", songsOf(recent.filter((slug) => !favourites.includes(slug))), open),
+    section("Favourites", favouriteSongs(catalog), open),
+    section("Recent", recentSongs(catalog), open),
   ].filter((node): node is HTMLElement => node !== null);
 }
 

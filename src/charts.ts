@@ -1,14 +1,15 @@
 import type { Song } from "./catalog";
 import type { Chart } from "./music/chart";
-import type { Variation } from "./music/variation";
+import type { Changes, SharedVariation, Variation } from "./music/variation";
 import { strings } from "./schema";
 import { createStore } from "./storage";
 
-export type SongChart = { chart: Chart; variations: Variation[]; lyrics: string };
+export type SongChart = { chart: Chart; variations: SharedVariation[]; lyrics: string };
 
 const charted = createStore("charts", 1, strings);
 
 export const onCharted = charted.subscribe;
+export const chartedSlugs = charted.get;
 export const hasChart = (song: Song) => charted.get().includes(song.slug);
 
 export const chartPath = (path: string) => `/api/charts${path && `/${path}`}`;
@@ -40,5 +41,7 @@ export const saveVariation = (slug: string, { id, name, chords }: Variation) =>
   write(slug, `variations/${id}`, { method: "PUT", body: JSON.stringify({ name, chords }), headers: { "content-type": "application/json" } });
 
 export const removeVariation = (slug: string, id: string) => write(slug, `variations/${id}`, { method: "DELETE" });
+
+export const saveChords = (slug: string, chords: Changes) => write(slug, "chords", { method: "PUT", body: JSON.stringify(chords), headers: { "content-type": "application/json" } });
 
 export const saveLyrics = (slug: string, text: string) => write(slug, "lyrics", { method: "PUT", body: text, headers: { "content-type": "text/plain" } });

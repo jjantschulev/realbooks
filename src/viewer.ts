@@ -1,7 +1,7 @@
 import type { Song } from "./catalog";
 import { hasChart } from "./charts";
 import { h, icon } from "./dom";
-import { isFavourite, library, toggleFavourite, type Opened } from "./library";
+import { favourites, isFavourite, toggleFavourite, type Opened } from "./library";
 import { createPopovers, menuItem, type MenuItem } from "./popover";
 import type { MakeStage, Stage } from "./stage";
 
@@ -83,7 +83,7 @@ export function viewer({ song, opened, makeStage, open, moved, close, shuffle }:
     if (event.key === "Escape") close();
   };
   window.addEventListener("keydown", onKey);
-  const unsubscribe = library.subscribe(refresh);
+  const unsubscribe = favourites.subscribe(refresh);
   refresh();
   moved(opened);
 

@@ -1,44 +1,48 @@
-import { deleteVariation, getChart, listCharts, putLyrics, putVariation } from "./charts.ts";
+import { finishSignIn, getMe, showPeople, signOut, startSignIn } from "./account.ts";
+import { deleteVariation, getChart, listCharts, putChords, putLyrics, putVariation } from "./charts.ts";
 import { getPage } from "./pages.ts";
+import { refuse } from "./reply.ts";
+import { allow } from "./session.ts";
+import { sync } from "./sync.ts";
 
 export interface Env {
   ASSETS: Fetcher;
   PAGES: R2Bucket;
   DB: D1Database;
-  PASSWORD: string;
+  WHOP_API: string;
+  WHOP_APP: string;
+  WHOP_BUSINESS: string;
+  WHOP_PRODUCT: string;
+  WHOP_PLAN: string;
 }
 
-export type Handler = (env: Env, params: string[], request: Request) => Response | Promise<Response>;
+export type Visit = { env: Env; params: string[]; request: Request; after: (work: Promise<unknown>) => void };
+export type Handler = (visit: Visit) => Response | Promise<Response>;
 
 const ROUTES: [method: string, path: RegExp, handler: Handler][] = [
-  ["GET", /^\/auth$/, () => new Response(null, { status: 204 })],
-  ["GET", /^\/pages\/([a-z0-9-]+)\/(\d+)\.png$/, getPage],
-  ["GET", /^\/api\/charts$/, listCharts],
-  ["GET", /^\/api\/charts\/([a-z0-9-]+)$/, getChart],
-  ["PUT", /^\/api\/charts\/([a-z0-9-]+)\/lyrics$/, putLyrics],
-  ["PUT", /^\/api\/charts\/([a-z0-9-]+)\/variations\/([a-z0-9-]{8,64})$/, putVariation],
-  ["DELETE", /^\/api\/charts\/([a-z0-9-]+)\/variations\/([a-z0-9-]{8,64})$/, deleteVariation],
+  ["GET", /^\/s\/.*$/, ({ env, request }) => env.ASSETS.fetch(new URL("/", request.url))],
+  ["GET", /^\/auth\/start$/, startSignIn],
+  ["GET", /^\/auth\/callback$/, finishSignIn],
+  ["POST", /^\/auth\/out$/, signOut],
+  ["GET", /^\/auth\/people$/, allow("admin", showPeople)],
+  ["GET", /^\/api\/me$/, allow("waiting", getMe)],
+  ["POST", /^\/api\/sync$/, allow("member", sync)],
+  ["GET", /^\/pages\/([a-z0-9-]+)\/(\d+)\.png$/, allow("member", getPage)],
+  ["GET", /^\/api\/charts$/, allow("member", listCharts)],
+  ["GET", /^\/api\/charts\/([a-z0-9-]+)$/, allow("member", getChart)],
+  ["PUT", /^\/api\/charts\/([a-z0-9-]+)\/chords$/, allow("admin", putChords)],
+  ["PUT", /^\/api\/charts\/([a-z0-9-]+)\/lyrics$/, allow("admin", putLyrics)],
+  ["PUT", /^\/api\/charts\/([a-z0-9-]+)\/variations\/([a-z0-9-]{8,64})$/, allow("member", putVariation)],
+  ["DELETE", /^\/api\/charts\/([a-z0-9-]+)\/variations\/([a-z0-9-]{8,64})$/, allow("member", deleteVariation)],
 ];
 
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, context) {
     const { pathname } = new URL(request.url);
-    if (pathname.startsWith("/s/")) return env.ASSETS.fetch(new URL("/", request.url));
     for (const [method, path, handler] of ROUTES) {
       const match = method === request.method && pathname.match(path);
-      if (!match) continue;
-      return (await authorized(request, env)) ? handler(env, match.slice(1), request) : new Response("Unauthorized", { status: 401 });
+      if (match) return handler({ env, params: match.slice(1), request, after: (work) => context.waitUntil(work) });
     }
-    return new Response("Not found", { status: 404 });
+    return refuse(404, "Not found");
   },
 } satisfies ExportedHandler<Env>;
-
-async function authorized(request: Request, env: Env) {
-  const cookie = request.headers.get("cookie") ?? "";
-  const key = cookie.match(/(?:^|;\s*)key=([^;]*)/)?.[1];
-  if (!key || !env.PASSWORD) return false;
-  const [given, expected] = await Promise.all([sha256(decodeURIComponent(key)), sha256(env.PASSWORD)]);
-  return crypto.subtle.timingSafeEqual(given, expected);
-}
-
-const sha256 = (text: string) => crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));

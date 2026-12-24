@@ -1,14 +1,16 @@
 import "./styles.css";
-import { checkAuth, signIn } from "./auth";
+import { isIn, onAccount, refreshAccount } from "./account";
 import { loadCatalog, type Catalog, type Song } from "./catalog";
 import { chartsReady, hasChart, onCharted, refreshCharted } from "./charts";
 import { cleanChart } from "./clean";
-import { h, icon } from "./dom";
+import { gate } from "./gate";
 import { home } from "./home";
-import { CHART, importFirstLibrary, library, placeOf, remember, type Opened } from "./library";
-import { registerOffline, saveFavourites } from "./offline";
+import { importDeviceData } from "./import";
+import { CHART, favourites, placeOf, remember, type Opened } from "./library";
+import { keepOffline, registerOffline } from "./offline";
 import { pager } from "./pager";
 import { persistStorage } from "./storage";
+import { startSync } from "./sync";
 import { toast } from "./toast";
 import { viewer } from "./viewer";
 
@@ -38,7 +40,6 @@ function viewAt(catalog: Catalog, path: string): View | undefined {
 }
 
 function start(catalog: Catalog) {
-  importFirstLibrary(catalog);
   let current: ReturnType<typeof viewer> | undefined;
 
   function render() {
@@ -87,46 +88,28 @@ function start(catalog: Catalog) {
   window.addEventListener("popstate", render);
   render();
 
-  const save = () => void saveFavourites(catalog).catch((error) => console.error("A favourite is not saved offline", error));
-  library.subscribe(save);
-  onCharted(save);
-  save();
-}
-
-function login(onSuccess: () => void) {
-  const input = h("input", { type: "password", placeholder: "Password", autocomplete: "current-password", autofocus: true });
-  input.setAttribute("aria-label", "Password");
-  const form = h(
-    "form",
-    { className: "login" },
-    h("img", { src: "/icon-192.png", alt: "", className: "logo" }),
-    h("div", { className: "field" }, input, h("button", { type: "submit", ariaLabel: "Open" }, icon("back"))),
-  );
-  form.onsubmit = async (event) => {
-    event.preventDefault();
-    if (await signIn(input.value)) return onSuccess();
-    form.classList.remove("shake");
-    void form.offsetWidth;
-    form.classList.add("shake");
-    input.select();
-  };
-  app.replaceChildren(form);
-  input.focus();
+  const keep = () => void keepOffline(catalog).catch((error) => console.error("Some songs are not kept offline", error));
+  favourites.subscribe(keep);
+  onCharted(keep);
+  keep();
 }
 
 window.addEventListener("storage-failed", () => toast("This device did not save your change"));
 
 async function boot() {
-  const [state, catalog] = await Promise.all([checkAuth(), loadCatalog()]);
-  const run = async () => {
-    await chartsReady();
-    start(catalog);
-    void persistStorage();
-    refreshCharted().catch((error) => console.error("The list of clean charts is not updated", error));
-    registerOffline().catch((error) => console.error("Offline mode is not available", error));
-  };
-  if (state === "locked") login(run);
-  else await run();
+  importDeviceData();
+  const [catalogReady, fresh] = [loadCatalog(), refreshAccount().catch((error) => console.warn("The account is not refreshed", error))];
+  if (!isIn()) await fresh;
+  const opened = isIn();
+  onAccount(() => isIn() !== opened && location.reload());
+  if (!opened) return app.replaceChildren(gate());
+
+  void startSync();
+  const [catalog] = await Promise.all([catalogReady, chartsReady()]);
+  start(catalog);
+  void persistStorage();
+  refreshCharted().catch((error) => console.error("The list of clean charts is not updated", error));
+  registerOffline().catch((error) => console.error("Offline mode is not available", error));
 }
 
 void boot();
