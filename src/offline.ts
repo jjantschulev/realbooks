@@ -21,11 +21,11 @@ export async function registerOffline() {
 
 async function keep(name: string, paths: string[]) {
   const cache = await caches.open(name);
-  for (const path of paths) {
-    if (await cache.match(path)) continue;
+  await Promise.all(paths.map(async (path) => {
+    if (await cache.match(path)) return;
     const response = await fetch(path);
     if (response.ok) await cache.put(path, response);
-  }
+  }));
 }
 
 const pagesOf = (song: Song) => song.scans.flatMap(({ book, page, end }) => Array.from({ length: end - page + 1 }, (_, i) => pagePath(book, page + i)));
