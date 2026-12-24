@@ -16,7 +16,7 @@ GLYPHS = {
     "fermata": 0xE4C0, "staccato": 0xE4A2, "accent": 0xE4A0, "marcato": 0xE4AC, "tenuto": 0xE4A4,
     **{f"time{digit}": 0xE080 + digit for digit in range(10)},
 }
-TEXT = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 .,-+/()'&!?:%\u266d\u266f\u00b0\u00f8\u0394\u2192"
+TEXT = "\u2018\u2019\u201c\u201d\u2014\u2026;\u00e9ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 .,-+/()'&!?:%\u266d\u266f\u00b0\u00f8\u0394\u2192"
 
 
 def measure(font, code):

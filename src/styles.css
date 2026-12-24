@@ -199,6 +199,7 @@ section .list { margin-top: 0; }
 .row-control .label { flex: none; min-width: 76px; }
 .row-control > input[type=range] { flex: 1; min-width: 0; accent-color: var(--accent); height: 32px; }
 .row-control > .toggle, .row-control > .segments, .row-control > select { margin-left: auto; }
+.row-control > .text + .toggle { margin-left: 0; }
 .row-control small { color: var(--muted); font-size: 12px; }
 .row-control output { min-width: 32px; text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
 .row-control select { appearance: none; -webkit-appearance: none; border: 0; background: none; font: inherit; color: var(--accent); text-align: right; height: 44px; }
@@ -225,6 +226,9 @@ section .list { margin-top: 0; }
 .editor { flex: 1; min-width: 0; display: grid; gap: 8px; max-width: 900px; margin: 0 auto; }
 .editor .line { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .editor .name { flex: 1; min-width: 0; height: 36px; border: 0; border-radius: 10px; background: var(--fill); color: var(--text); font: inherit; font-size: 16px; padding: 0 12px; outline: none; }
+.editor strong.name { background: none; padding: 0; line-height: 36px; }
+.editor .words { width: 100%; resize: none; border: 0; border-radius: 10px; background: var(--fill); color: var(--text); font: inherit; font-size: 16px; line-height: 1.45; padding: 10px 12px; outline: none; }
+.menu.panel .row-control .text { margin-left: auto; color: var(--accent); height: 44px; padding: 0 8px; }
 .editor .danger { color: #ff3b30; }
 .editor .done { height: 36px; padding: 0 16px; border-radius: 999px; background: var(--accent); color: #fff; font-weight: 600; flex: none; }
 .editor .position { min-width: 52px; text-align: center; font-weight: 600; font-size: 15px; flex: none; }

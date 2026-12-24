@@ -3,7 +3,7 @@ import type { Role, Shape } from "../src/sheet/shapes.ts";
 
 const NOTE_PARTS: Role[] = ["head", "stem", "beam", "flag", "ledger", "dot"];
 const SOLID: Role[] = ["accidental", "head", "rest", "barline", "clef", "signature", "time", "dot"];
-const APART: Role[] = ["chord", "section", "volta", "roadmap", "text", "numeral", "credit", "tuplet", "mark"];
+const APART: Role[] = ["chord", "section", "volta", "roadmap", "text", "numeral", "lyric", "credit", "tuplet", "mark"];
 const EVERYTHING: Role[] = [...NOTE_PARTS, ...SOLID, ...APART];
 
 const against = (role: Role): Role[] => {
@@ -37,10 +37,10 @@ export function overlaps({ shapes }: Page): string[] {
   return found;
 }
 
-const ASIDE: Partial<Record<Role, number>> = { numeral: 0.8, chord: 2 };
+const ASIDE: Partial<Record<Role, number>> = { numeral: 0.8, lyric: 0.35, chord: 2 };
 export function crowded({ shapes }: Page): string[] {
   const words = shapes.filter(({ role }) => role in ASIDE);
-  return words.filter(({ role }) => role === "numeral").flatMap((label) =>
+  return words.filter(({ role }) => role !== "chord").flatMap((label) =>
     words
       .filter((word) => {
         const beside = word.box.top < label.box.bottom && label.box.top < word.box.bottom;

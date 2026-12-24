@@ -1,0 +1,5 @@
+CREATE TABLE lyrics (
+  song TEXT PRIMARY KEY REFERENCES charts (song),
+  text TEXT NOT NULL,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);

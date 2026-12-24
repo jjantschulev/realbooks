@@ -1,5 +1,6 @@
 import { spot } from "../music/changes.ts";
 import { TICKS } from "../music/duration.ts";
+import type { Lyrics, Syllable } from "../music/lyrics.ts";
 import { ALTERNATE, chordWidth } from "./chordtext.ts";
 import { glyph, measureText, type GlyphName } from "./metrics.ts";
 import type { Item, Measure } from "./notation.ts";
@@ -10,6 +11,8 @@ const NOTE_GAP = 0.45;
 const CHORD_GAP = 0.9;
 const TIGHTEST = 0.55;
 export const NUMERAL = 2;
+export const LYRIC = 1.9;
+const LYRIC_GAP = 0.85;
 export const GRACE = 0.62;
 
 const HEADS: Record<string, GlyphName> = { w: "noteheadWhole", h: "noteheadHalf" };
@@ -30,16 +33,26 @@ export const rightOf = (item: Item) => glyph(symbolOf(item)).right + tailOf(item
 
 export const numeralWidth = (label = "") => measureText(label, NUMERAL).right;
 
+export const centreOf = (item: Item) => glyph(symbolOf(item)).right / 2;
+export const lyricWidth = (text: string) => measureText(text, LYRIC).advance;
+
+export function sungIn(items: Item[], versesAt: (event: number) => (Syllable | undefined)[] | undefined) {
+  const sung = items.flatMap((item) => (versesAt(item.event) ?? []).flatMap((syllable, verse) => (syllable ? [{ item, verse, syllable, width: lyricWidth(syllable.text) }] : [])));
+  return Array.from({ length: Math.max(0, ...sung.map(({ verse }) => verse + 1)) }, (_, verse) => sung.filter((each) => each.verse === verse));
+}
+
 export type Alternate = { tick: number; symbol: string };
-export type Above = { chords?: Map<string, { label: string }>; alternates?: Map<number, Alternate[]> };
+export type Around = { chords?: Map<string, { label: string }>; alternates?: Map<number, Alternate[]>; lyrics?: Lyrics };
 export type Spacing = { minimum: number; comfortable: number; place: (width: number) => Map<number, number> };
 
-export function spaceOut({ index, items, chords, meter }: Measure, above: Above = {}): Spacing {
-  const alternates = above.alternates?.get(index) ?? [];
+export function spaceOut({ index, items, chords, meter }: Measure, around: Around = {}): Spacing {
+  const alternates = around.alternates?.get(index) ?? [];
   const ticks = [...new Set([...items.map(({ tick }) => tick), ...chords.map(({ tick }) => tick), ...alternates.map(({ tick }) => tick), 0])].sort((a, b) => a - b);
   const stops = [...ticks, meter.ticks];
   const columnOf = new Map(stops.map((tick, column) => [tick, column]));
-  const lead = LEAD + (items[0]?.tick === 0 ? leftOf(items[0]) : 0);
+  const verses = sungIn(items, (event) => around.lyrics?.get(`${index}:${event}`));
+  const overhang = Math.max(0, ...verses.map(([first]) => (first?.item === items[0] ? first.width / 2 - centreOf(first.item) : 0)));
+  const lead = Math.max(LEAD + (items[0]?.tick === 0 ? leftOf(items[0]) : 0), overhang + LYRIC_GAP / 2);
 
   const needs: { from: number; to: number; distance: number }[] = [];
   items.forEach((item, at) => {
@@ -51,8 +64,15 @@ export function spaceOut({ index, items, chords, meter }: Measure, above: Above 
       const next = row[at + 1];
       needs.push({ from: columnOf.get(tick)!, to: next ? columnOf.get(next.tick)! : stops.length - 1, distance: width + (next ? CHORD_GAP : CHORD_GAP / 2) });
     });
-  reserve(chords.map(({ chord, tick, symbol, parens }) => ({ tick, width: Math.max(chordWidth(symbol, { parens }), numeralWidth(above.chords?.get(spot(index, chord))?.label)) })));
+  reserve(chords.map(({ chord, tick, symbol, parens }) => ({ tick, width: Math.max(chordWidth(symbol, { parens }), numeralWidth(around.chords?.get(spot(index, chord))?.label)) })));
   reserve(alternates.map(({ tick, symbol }) => ({ tick, width: chordWidth(symbol, { scale: ALTERNATE }) })));
+  for (const verse of verses) {
+    verse.forEach(({ item, width }, at) => {
+      const next = verse[at + 1];
+      const right = centreOf(item) + width / 2;
+      needs.push({ from: columnOf.get(item.tick)!, to: next ? columnOf.get(next.item.tick)! : stops.length - 1, distance: next ? right + LYRIC_GAP + next.width / 2 - centreOf(next.item) : right + LYRIC_GAP / 2 });
+    });
+  }
   needs.sort((a, b) => a.to - a.from - (b.to - b.from));
 
   const natural = stops.slice(1).map((stop, at) => QUARTER * Math.sqrt((stop - stops[at]) / TICKS));

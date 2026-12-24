@@ -8,7 +8,7 @@ export type SheetMode = (typeof SHEET_MODES)[number];
 
 export const settings = createStore("settings", 1, group({ mode: oneOf(DISPLAY_MODES, "fit") }));
 
-export const sheetSettings = createStore("sheet", 1, group({ mode: oneOf(SHEET_MODES, "fit"), functions: flag(false), tones: flag(false), alternates: flag(false) }));
+export const sheetSettings = createStore("sheet", 1, group({ mode: oneOf(SHEET_MODES, "fit"), functions: flag(false), tones: flag(false), alternates: flag(false), lyrics: flag(false) }));
 
 export const bandSettings = createStore("band", 1, group({
   sound: oneOf(["acoustic", "electric"] as const, "acoustic"),
