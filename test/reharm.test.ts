@@ -6,7 +6,7 @@ import { MAJOR_KEYS } from "../src/music/key.ts";
 import { ideasFor, replaceChord } from "../src/music/reharm.ts";
 import { spansOf } from "../src/music/timeline.ts";
 import { intervalTo, transposeChart } from "../src/music/transpose.ts";
-import { applyChanges, chordsIn, problemsInVariation, transposeChanges } from "../src/music/variation.ts";
+import { applyChanges, chordsIn, problemsInVariation, toOriginalKey, toReadingKey } from "../src/music/variation.ts";
 
 const changes = (key: string, text: string): Chart => ({
   song: "x", title: "X", composer: "Y", source: { book: "real-book-1", page: 1 }, key, time: "4/4", feel: "Swing", tempo: 120,
@@ -42,7 +42,7 @@ test("a change stays inside its bar", () => {
 
 test("changes made in another key come home", () => {
   const made = { 0: [{ beat: 1, symbol: "Eb7" }, { beat: 3, symbol: "F#m7b5" }] };
-  assert.deepEqual(transposeChanges(made, intervalTo("F", "C")), { 0: [{ beat: 1, symbol: "Bb7" }, { beat: 3, symbol: "C#m7b5" }] });
+  assert.deepEqual(toOriginalKey(made, intervalTo("F", "C")), { 0: [{ beat: 1, symbol: "Bb7" }, { beat: 3, symbol: "C#m7b5" }] });
 });
 
 test("wrong variations are refused", () => {
@@ -67,4 +67,12 @@ test("every idea for every chord of every chart makes a valid chart in every key
       }
     }));
   });
+});
+
+test("a chord comes back as it was written, whatever the original key", () => {
+  for (const [shown, home, symbol] of [["C", "Eb", "Abm9"], ["C", "Eb", "Abmaj7"], ["C", "Db", "Dbmaj7"], ["F", "Ab", "Dbm7"], ["D", "F", "Bbm7/Ab"], ["Bb", "G", "F#dim7"], ["G", "Eb", "Ab7"]]) {
+    const stored = toOriginalKey({ 0: [{ beat: 1, symbol }] }, intervalTo(shown, home));
+    assert.deepEqual(problemsInVariation(changes(home, home), { name: "Mine", chords: stored }), []);
+    assert.equal(toReadingKey(stored, intervalTo(home, shown))[0][0].symbol, symbol, `${symbol} in ${shown}, stored in ${home}`);
+  }
 });

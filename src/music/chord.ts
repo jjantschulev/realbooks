@@ -67,7 +67,7 @@ export function parseChord(symbol: string): Chord | null {
   if (symbol === NO_CHORD) return null;
   const known = CACHE.get(symbol);
   if (known !== undefined) return known;
-  const match = symbol.match(/^([A-G][#b]?)([^/]*)(?:\/([A-G][#b]?))?$/);
+  const match = symbol.match(/^([A-G](?:bb|##|[#b])?)([^/]*)(?:\/([A-G](?:bb|##|[#b])?))?$/);
   if (!match) throw new Error(`"${symbol}" is not a chord symbol`);
   const [, root, body, bass] = match;
   const [pattern, family, core, written] = BASES.find(([test]) => test.test(body))!;
@@ -91,10 +91,14 @@ const AWKWARD: Record<Family, string[]> = {
   diminished: ["E#", "B#", "Fb", "Cb"],
 };
 
-export function transposeSymbol(symbol: string, interval: Interval): string {
+function respell(symbol: string, move: (pitch: Pitch, family: Family) => Pitch): string {
   const chord = parseChord(symbol);
   if (!chord) return symbol;
-  const isAwkward = (pitch: Pitch) => Math.abs(pitch.alter) > 1 || AWKWARD[chord.family].includes(nameOf(pitch));
-  const move = (pitch: Pitch) => nameOf(simplify(transposePitch(pitch, interval), isAwkward));
-  return move(chord.root) + chord.body + (chord.bass ? `/${move(chord.bass)}` : "");
+  const name = (pitch: Pitch) => nameOf(move(pitch, chord.family));
+  return name(chord.root) + chord.body + (chord.bass ? `/${name(chord.bass)}` : "");
 }
+
+export const shiftSymbol = (symbol: string, interval: Interval) => respell(symbol, (pitch) => transposePitch(pitch, interval));
+
+export const transposeSymbol = (symbol: string, interval: Interval) =>
+  respell(symbol, (pitch, family) => simplify(transposePitch(pitch, interval), (moved) => Math.abs(moved.alter) > 1 || AWKWARD[family].includes(nameOf(moved))));
