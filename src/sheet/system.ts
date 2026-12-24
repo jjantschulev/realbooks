@@ -6,7 +6,7 @@ import type { Item, Measure } from "./notation.ts";
 import { aboveStaff, LINE, STAFF, THIN, type Paper, type Signs, type Start } from "./paper.ts";
 import { arc, around, bar as block, frame, glyphShape, polygon, shift, textShape, type Box, type Role, type Shape } from "./shapes.ts";
 import { Skyline } from "./skyline.ts";
-import { accidentalWidth, BEAT, centreOf, GRACE, graceWidth, LYRIC, lyricWidth, NUMERAL, numeralWidth, parenWidth, symbolOf, tailOf, type Alternate, type Spacing } from "./spacing.ts";
+import { accidentalWidth, BEAT, centreOf, GRACE, GRACE_GAP, graceSignGap, graceWidth, LYRIC, lyricWidth, NUMERAL, numeralWidth, parenWidth, symbolOf, tailOf, type Alternate, type Spacing } from "./spacing.ts";
 
 export type Annotations = {
   notes?: Map<string, string>;
@@ -128,8 +128,9 @@ function drawNote(head: Head, shapes: Shape[], tone?: string) {
     shapes.push(glyphShape("accidental", "parenLeft", left + 0.1, y), glyphShape("accidental", "parenRight", right + 0.15 + tailOf(item), y));
   }
   let graceX = left - graceWidth(item);
-  for (const grace of item.graces) {
+  for (const [at, grace] of item.graces.entries()) {
     if (grace.accidental) {
+      graceX += graceSignGap(at) * GRACE;
       shapes.push(glyphShape("accidental", grace.accidental, graceX, grace.y, { scale: GRACE }));
       graceX += accidentalWidth(grace.accidental) * GRACE;
     }
@@ -139,7 +140,7 @@ function drawNote(head: Head, shapes: Shape[], tone?: string) {
     shapes.push(block("stem", graceX + headWidth - STEM, top, graceX + headWidth, grace.y - 0.15));
     shapes.push(glyphShape("flag", "flag8thUp", graceX + headWidth - STEM, top, { scale: GRACE * 0.8 }));
     shapes.push(polygon("stem", [[graceX + 0.1, grace.y - 0.75], [graceX + 0.2, grace.y - 0.65], [graceX + headWidth + 0.7, grace.y - 1.85], [graceX + headWidth + 0.6, grace.y - 1.95]]));
-    graceX += headWidth + 0.35 * GRACE;
+    graceX += headWidth + GRACE_GAP * GRACE;
   }
   for (let ledger = 5; ledger <= y; ledger++) shapes.push(block("ledger", x - 0.4, ledger - LINE / 2, right + 0.4, ledger + LINE / 2));
   for (let ledger = -1; ledger >= y; ledger--) shapes.push(block("ledger", x - 0.4, ledger - LINE / 2, right + 0.4, ledger + LINE / 2));

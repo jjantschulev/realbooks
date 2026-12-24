@@ -32,7 +32,7 @@ function feltBy(cells: Cell[], { groove: { feel, lift }, tastes }: Style, seed: 
 }
 
 export function countIn(chart: Chart, style: Style): Passage {
-  const { cells, bpm } = chorusOf(chart, { last: false });
+  const { cells, bpm } = chorusOf(chart, { last: false, compound: style.groove.compound });
   const { beats, unit } = cells[0];
   const ticks = beats * 2 * unit;
   const pickup = chart.bars[0].pickup ? [{ bar: 0, at: ticks - meters(chart)[0].ticks }] : [];
@@ -42,7 +42,7 @@ export function countIn(chart: Chart, style: Style): Passage {
 
 export function chorus(chart: Chart, style: Style, seed: number, { number, last, carry }: Turn, resume?: Resume): { passage: Passage; carry: Carry } {
   const { groove, kit, tempo, tastes } = style;
-  const { cells, bars, ticks, bpm } = chorusOf(chart, { last });
+  const { cells, bars, ticks, bpm } = chorusOf(chart, { last, compound: groove.compound });
   const felt = feltBy(cells, style, seed, number);
   const following = last ? cells.at(-1)!.harmony.at(-1) : cells[0].harmony[0];
   const speed = bpm(tempo);
@@ -58,7 +58,7 @@ export function chorus(chart: Chart, style: Style, seed: number, { number, last,
 }
 
 export function ending(chart: Chart, { groove, tastes }: Style, { bass }: Carry): Passage {
-  const harmony = chorusOf(chart, { last: true }).cells.at(-1)!.harmony.at(-1);
+  const harmony = chorusOf(chart, { last: true, compound: groove.compound }).cells.at(-1)!.harmony.at(-1);
   const gain = mix(0.3, 0.55, tastes.drums.energy);
   return {
     ticks: RINGING, bars: [], melody: [],

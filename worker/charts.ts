@@ -1,4 +1,4 @@
-import type { CreatedSong, SentSong, SongFile } from "../src/api.ts";
+import type { CreatedSong, SentSong, SongFile, SongList } from "../src/api.ts";
 import { faultsIn, problemsIn, type Chart } from "../src/music/chart.ts";
 import { isCreatedId } from "../src/music/edit/song.ts";
 import { LYRICS_LIMIT } from "../src/music/lyrics.ts";
@@ -9,7 +9,7 @@ import { digest, type MemberHandler, type User } from "./session.ts";
 
 const LARGEST = 64 * 1024;
 const LARGEST_SONG = 256 * 1024;
-const NO_CHART = "This song has no clean chart yet";
+const NO_CHART = "This song has no chart yet";
 
 type Stored = { data: string; created_by: string | null };
 type Named<Prefix extends string> = Record<`${Prefix}_name` | `${Prefix}_picture`, string | null>;
@@ -25,17 +25,13 @@ const chartOf = async (env: Env, song: string) => {
 };
 
 export const listCharts: MemberHandler = async ({ env: { DB }, user }) => {
-  const [books, created] = await DB.batch([
-    DB.prepare("SELECT song, data ->> '$.composer' AS composer FROM charts WHERE created_by IS NULL ORDER BY song"),
-    DB.prepare(
-      `SELECT song, data ->> '$.title' AS title, data ->> '$.composer' AS composer, data ->> '$.feel' AS style, created_by, name AS author_name, picture AS author_picture
-       FROM charts JOIN users ON email = created_by ORDER BY charts.created_at DESC, song`,
-    ),
-  ]);
+  const { results } = await DB.prepare(
+    `SELECT song, data ->> '$.title' AS title, data ->> '$.composer' AS composer, data ->> '$.feel' AS style, created_by, name AS author_name, picture AS author_picture
+     FROM charts JOIN users ON email = created_by WHERE created_by IS NOT NULL ORDER BY charts.created_at DESC, song`,
+  ).all<CreatedRow>();
   return reply({
-    songs: Object.fromEntries((books.results as { song: string; composer: string }[]).map(({ song, composer }) => [song, composer])),
-    created: (created.results as CreatedRow[]).map(({ song, title, composer, style, created_by, author_name, author_picture }): CreatedSong => ({ song, title, composer, style, author: person(author_name, author_picture)!, mine: created_by === user.email })),
-  });
+    created: results.map(({ song, title, composer, style, created_by, author_name, author_picture }): CreatedSong => ({ song, title, composer, style, author: person(author_name, author_picture)!, mine: created_by === user.email })),
+  } satisfies SongList);
 };
 
 export const getChart: MemberHandler = async ({ env: { DB }, params: [song], user }) => {

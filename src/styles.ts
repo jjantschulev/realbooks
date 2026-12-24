@@ -7,6 +7,7 @@ export const STYLES = [
   { id: "afro-cuban", name: "Afro-Cuban" },
   { id: "funk-soul", name: "Funk & Soul" },
   { id: "straight-8ths", name: "Straight 8ths" },
+  { id: "pop-rock", name: "Pop & Rock" },
 ] as const;
 
 export type Style = (typeof STYLES)[number];

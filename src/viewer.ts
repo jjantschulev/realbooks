@@ -1,5 +1,5 @@
 import type { Song } from "./catalog";
-import { hasChart } from "./charts";
+import { chartName, hasChart } from "./charts";
 import { fill, h, icon } from "./dom";
 import { favourites, isFavourite, toggleFavourite, type Opened } from "./library";
 import { createPopovers, menuItem, type MenuItem } from "./popover";
@@ -39,7 +39,7 @@ export function viewer({ song, opened, makeStage, open, moved, close, shuffle }:
   let stage: Stage | undefined;
 
   function versions(): MenuItem[] {
-    const own = stage?.versions?.() ?? (hasChart(song) ? [{ label: "Clean Chart", leading: icon("chart"), select: () => open({ chart: true }) }] : []);
+    const own = stage?.versions?.() ?? (hasChart(song) ? [{ label: chartName(song), leading: icon("chart"), select: () => open({ chart: true }) }] : []);
     const scans = song.scans.map((scan) => ({
       label: scan.book.name,
       leading: icon("books"),

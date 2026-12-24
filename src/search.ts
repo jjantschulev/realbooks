@@ -1,30 +1,57 @@
 import type { Song } from "./catalog";
 
-type Named = Pick<Song, "names" | "rank">;
+type Named = Pick<Song, "names" | "credit" | "rank">;
 
-export function search<T extends Named>(songs: T[], query: string, limit = 60): T[] {
+const FEW = 5;
+const [WHOLE, START] = [100, 90];
+const WHOLE_NAME_LEAD = 10;
+
+export function search<T extends Named>(songs: T[], query: string): T[] {
   const tokens = normalize(query).split(" ").filter(Boolean);
   if (tokens.length === 0) return songs;
   const phrase = tokens.join(" ");
-  return songs
-    .map((song) => ({ song, score: score(song, phrase, tokens) }))
-    .filter((match) => match.score > 0)
-    .sort((a, b) => b.score - a.score || a.song.rank - b.song.rank)
-    .slice(0, limit)
-    .map((match) => match.song);
+  const exact = ranked(songs, (song) => Math.max(...song.names.map((name) => scoreOf(name, phrase, tokens)), creditScore(song, tokens)));
+  if (exact.length >= FEW) return exact;
+  const found = new Set(exact);
+  return [...exact, ...ranked(songs.filter((song) => !found.has(song)), alike(tokens))];
 }
 
-const score = (song: Named, phrase: string, tokens: string[]) => Math.max(...song.names.map((name) => scoreOf(name, phrase, tokens)));
+const ranked = <T extends Named>(songs: T[], scoreFor: (song: T) => number) =>
+  songs
+    .map((song) => ({ song, score: scoreFor(song) }))
+    .filter(({ score }) => score > 0)
+    .map(({ song, score }) => (score === WHOLE ? { song, score: START, rank: song.rank / WHOLE_NAME_LEAD } : { song, score, rank: song.rank }))
+    .sort((a, b) => b.score - a.score || a.rank - b.rank)
+    .map(({ song }) => song);
+
+const isIn = (words: string[]) => (token: string) => words.some((word) => word.startsWith(token));
+
+function creditScore({ names, credit }: Named, tokens: string[]) {
+  const by = credit.split(" ");
+  if (!tokens.some(isIn(by))) return 0;
+  return tokens.every(isIn(by)) ? 75 : names.some((name) => tokens.every(isIn([...by, ...name.split(" ")]))) ? 70 : 0;
+}
+
+function alike(tokens: string[]) {
+  const known = tokens.map(() => new Map<string, boolean>());
+  const isSimilar = (at: number, word: string) => {
+    if (!known[at].has(word)) known[at].set(word, similar(tokens[at], word));
+    return known[at].get(word)!;
+  };
+  return ({ names, credit }: Named) => Number([...names, credit].some((name) => {
+    const words = name.split(" ");
+    return tokens.every((_, at) => words.some((word) => isSimilar(at, word)));
+  }));
+}
 
 function scoreOf(name: string, phrase: string, tokens: string[]) {
   const words = name.split(" ");
   const bare = withoutArticle(words).join(" ");
-  if (name === phrase || bare === phrase) return 100;
-  if (name.startsWith(phrase) || bare.startsWith(phrase)) return 90;
+  if (name === phrase || bare === phrase) return WHOLE;
+  if (name.startsWith(phrase) || bare.startsWith(phrase)) return START;
   if (closed(name).startsWith(closed(phrase)) || closed(bare).startsWith(closed(phrase))) return 85;
-  if (tokens.every((token) => words.some((word) => word.startsWith(token)))) return 80;
+  if (tokens.every(isIn(words))) return 80;
   if (name.includes(phrase)) return 60;
-  if (tokens.every((token) => words.some((word) => similar(token, word)))) return 40;
   return 0;
 }
 

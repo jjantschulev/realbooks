@@ -1,8 +1,10 @@
 # Real Books
 
-Search, read, write and practise jazz lead sheets on a phone or iPad. One Cloudflare Worker serves the app, the page scans from R2 and the clean charts from D1.
+Search, read, write and practise jazz lead sheets on a phone or iPad. One Cloudflare Worker serves the app, the page scans from R2 and the charts from D1.
 
-A song can have scans from several books and one **clean chart**: the tune as data, drawn in a Real Book hand. The app can transpose, analyse, accompany and reharmonise a clean chart. Anyone can also write a new song in the app.
+A song can have scans from several books and one **chart**: the tune as data, drawn in a Real Book hand. The app can transpose, analyse, accompany and reharmonise a chart. Anyone can also write a new song in the app.
+
+There are two kinds of chart. A **clean chart** has the melody and opens first. A **chord chart** has only the chords; if the song also has a scan, the scan opens first.
 
 ## Modules
 
@@ -17,9 +19,10 @@ Each module only knows the ones above it.
 | `src/editor` | The editor: one desk with the chart and its history, and one pad for each of chords, melody and form | `editor.ts`, `desk.ts` |
 | `src/*.ts` | The app: home, viewer, chart screen, account, offline storage | `main.ts` |
 | `worker` | Sign-in with Whop, sync, `/pages/…` from R2, `/api/charts/…` from D1 | `index.ts` |
+| `scripts/import` | Reads public chord and melody collections and joins them to one library | `merge.ts`, `publish.ts` |
 | `transcribe` | How to turn a scan into a chart, and the tools that check it | `BRIEF.md` |
 
-`data/songs.csv` holds one row for each song: its title, its other names (`also`, split by `|`), style and rank. `data/master-index.csv` says on which page of which book the song starts.
+`data/songs.csv` holds one row for each song: its title, its other names (`also`, split by `|`), the writer or artist (`by`), style, blues, rank and the kind of chart (`melody`, `chords` or empty). `data/master-index.csv` says on which page of which book the song starts.
 
 ## A chart
 
@@ -51,6 +54,7 @@ The same editor writes new songs, corrects a chart and makes a variation. A vari
 
 `arrange.ts` plays one chorus at a time. The bass and the drums read the same form, so they agree on phrases, fills and the way back to the top.
 
+- **Grooves:** `grooves.ts` lists every groove, from Swing to Rock, Soul, Shuffle, Country, Reggae and Disco. A chart whose `feel` is the name of a groove starts with it; other charts use the groove of their style.
 - **Bass:** `figures.ts` holds the rhythms of each style. `ear.ts` says how good a note sounds in its place and after the note before. `line.ts` then draws a whole line from those weights. It works with real pitches, not note names, so a leading note always resolves in its own octave.
 - **Drums:** `phrases.json` holds the phrases of each style. `time.ts` keeps time, `comping.ts` answers with a motif and leaves space, and `fills.ts` closes each part of the form. `drums.ts` keeps it playable for two hands and two feet.
 - **Taste:** a player is one point on a pad: plain to adventurous, and calm to driving. `taste.ts` turns that point into every other setting. A slider that you move yourself stays where you put it.
@@ -95,6 +99,31 @@ npm run upload-pages -- <png-dir>            # PNG pages to R2
 1. Write `data/charts/<song>.json` as `transcribe/BRIEF.md` says.
 2. Run `node transcribe/check.mjs <song>` and compare each line with the scan.
 3. Let a second reader follow `transcribe/VERIFY.md`.
-4. Run `npm test`, then `npm run charts -- push --remote`. No deploy is necessary.
+4. Run `npm test`, then `npm run charts -- push --remote`.
+5. Set `chart` to `melody` for the song in `data/songs.csv` and deploy.
+
+## The imported library
+
+About 21,600 charts come from public collections. They are in `data/imported.jsonl`, which git ignores, and in D1.
+
+```sh
+node scripts/import/collect.ts <sources> <out/tunes> <source>…     # every collection to one format
+node scripts/import/merge.ts <out> <scan texts> <hits.json>        # copies of a song to one song, and songs to their book page
+node scripts/import/publish.ts <out/merged.jsonl> <rank sources>   # ranks, data/songs.csv and data/imported.jsonl
+npm test
+node scripts/import/push.ts --remote                               # only sends charts that changed
+```
+
+A push never replaces a transcribed chart, a chart that somebody edited in the app, or a chart with a variation.
+
+`merge.ts` compares titles, writers and the movement of the chords in any key. It takes the chart that most copies agree on. `known.ts` lists the few songs that a person had to decide.
+
+| Collection | Gives | Licence |
+| --- | --- | --- |
+| [ChoCo 1.0](https://zenodo.org/records/7706751): iReal Pro, Wikifonia, Jazz Corpus and others (de Berardinis et al., 2023) | chords, and the melodies of Wikifonia | CC BY 4.0; some parts have their own terms |
+| [iReal Pro playlists](https://www.irealpro.com/main-playlists) | chords of jazz standards and pop songs | shared by iReal Pro for its app |
+| [McGill Billboard](https://ddmal.music.mcgill.ca/research/The_McGill_Billboard_Project_(Chord_Analysis_Dataset)/) | chords of chart hits | CC0 |
+| [Impro-Visor Imaginary Book](https://www.cs.hmc.edu/~keller/jazz/improvisor/) | chords of jazz standards | see its site |
+| [Sheet Sage](https://github.com/chrisdonahue/sheetsage) with annotations from Hooktheory | melodies and chords of parts of pop songs | CC BY-NC-SA 3.0, not for commercial use |
 
 The sounds are public domain (CC0); see `public/sounds/CREDITS.md`. The fonts Petaluma and Petaluma Script use the SIL Open Font License.

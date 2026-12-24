@@ -252,10 +252,9 @@ test("anyone makes a song that everyone sees, and only its author or an admin ch
   const [anna, ben, owner] = [await signIn("anna"), (whop.cast.ben.member = true, await signIn("ben")), await signIn("owner")];
   const made = await send(anna, NEW, null);
   assert.equal(made.status, 200);
-  const list = async (cookie: string) => (await (await go("/api/charts", { cookie })).json()) as { songs: object; created: { song: string; mine: boolean }[] };
+  const list = async (cookie: string) => (await (await go("/api/charts", { cookie })).json()) as { created: { song: string; mine: boolean }[] };
   assert.deepEqual((await list(ben)).created, [{ song: NEW.song, title: "Blue Rain", composer: "", style: "Swing", author: { name: "Anna", picture: null }, mine: false }]);
   assert.equal((await list(anna)).created[0].mine, true);
-  assert.deepEqual(Object.keys((await list(ben)).songs), ["test-tune"]);
   assert.ok(!JSON.stringify([await list(ben), await open(ben, NEW.song)]).includes("@"));
   assert.deepEqual([(await open(ben, NEW.song)).editable, (await open(anna, NEW.song)).editable, (await open(owner, NEW.song)).editable], [false, true, true]);
   assert.equal((await send(ben, { ...NEW, title: "Mine" }, made.version!)).status, 403);

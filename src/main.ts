@@ -2,7 +2,7 @@ import "./styles.css";
 import { isIn, onAccount, refreshAccount } from "./account";
 import { loadCatalog, type Catalog, type Song } from "./catalog";
 import { slugify } from "./search";
-import { chartsReady, hasChart, onCharted, refreshCharted } from "./charts";
+import { hasChart, onCharted, refreshCharted } from "./charts";
 import { cleanChart } from "./clean";
 import { saveSong } from "./drafts";
 import { gate } from "./gate";
@@ -144,10 +144,9 @@ async function boot() {
   if (!opened) return app.replaceChildren(gate());
 
   void startSync();
-  const [catalog] = await Promise.all([catalogReady, chartsReady()]);
-  start(catalog);
+  start(await catalogReady);
   void persistStorage();
-  refreshCharted().catch((error) => console.error("The list of clean charts is not updated", error));
+  refreshCharted().catch((error) => console.error("The list of songs is not updated", error));
   registerOffline().catch((error) => console.error("Offline mode is not available", error));
 }
 

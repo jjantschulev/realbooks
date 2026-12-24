@@ -13,11 +13,12 @@ export type Cell = { at: number; index: number; beats: number; unit: number; har
 export type Chorus = { cells: Cell[]; bars: { bar: number; at: number; ticks: number }[]; ticks: number; bpm: (tempo: number) => number };
 
 const GROUPS: Record<string, number[]> = { "2/2": [4], "4/4": [4], "3/4": [3], "2/4": [2], "5/4": [3, 2], "6/4": [3, 3], "6/8": [3, 3], "3/8": [3], "9/8": [3, 3, 3], "12/8": [3, 3, 3, 3] };
+const DOTTED: Record<string, number[]> = { "6/8": [2], "9/8": [3], "12/8": [4] };
 const PHRASE = 8;
 
 type Placed = Omit<Cell, "index" | "place" | "closes"> & { opens: boolean; section: string };
 
-export function chorusOf(chart: Chart, pass: { last: boolean }): Chorus {
+export function chorusOf(chart: Chart, { compound, ...pass }: { last: boolean; compound?: boolean }): Chorus {
   const timing = meters(chart);
   const spans = spansOf(chart);
   const { chords } = analyse(chart);
@@ -28,8 +29,9 @@ export function chorusOf(chart: Chart, pass: { last: boolean }): Chorus {
   let section = "";
   order.forEach((bar, position) => {
     const { time, ticks } = timing[bar];
-    const unit = time.endsWith("/8") ? TICKS / 2 : TICKS;
-    const groups = GROUPS[time] ?? [Math.round(barTicks(time) / unit)];
+    const dotted = compound ? DOTTED[time] : undefined;
+    const unit = dotted ? TICKS * 1.5 : time.endsWith("/8") ? TICKS / 2 : TICKS;
+    const groups = dotted ?? GROUPS[time] ?? [Math.round(barTicks(time) / unit)];
     section = chart.bars[bar].section ?? section;
     groups.reduce((from, beats, group) => {
       const until = from + beats * unit;

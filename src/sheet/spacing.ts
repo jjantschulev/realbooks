@@ -12,6 +12,8 @@ export const NUMERAL = 2;
 export const LYRIC = 1.9;
 const LYRIC_GAP = 0.85;
 export const GRACE = 0.62;
+export const GRACE_GAP = 0.35;
+export const graceSignGap = (at: number) => (at ? 1 : 0);
 export const BEAT = 0.6;
 
 const HEADS: Record<string, GlyphName> = { w: "noteheadWhole", h: "noteheadHalf" };
@@ -19,7 +21,7 @@ const RESTS: Record<string, GlyphName> = { w: "restWhole", h: "restHalf", q: "re
 export const symbolOf = ({ kind, length }: Item): GlyphName => (kind === "slash" ? "slash" : kind === "rest" ? RESTS[length.base] : (HEADS[length.base] ?? "noteheadBlack"));
 export const accidentalWidth = (name?: GlyphName) => (name ? glyph(name).right + 0.25 : 0);
 export const graceWidth = (item: Item) =>
-  item.graces.reduce((sum, { accidental }) => sum + (glyph("noteheadBlack").right + 0.35 + accidentalWidth(accidental)) * GRACE, item.graces.length ? 0.6 : 0);
+  item.graces.reduce((sum, { accidental }, at) => sum + (glyph("noteheadBlack").right + GRACE_GAP + (accidental ? graceSignGap(at) + accidentalWidth(accidental) : 0)) * GRACE, item.graces.length ? 0.6 : 0);
 export const parenWidth = 0.75;
 
 export const leftOf = (item: Item) => accidentalWidth(item.accidental) + graceWidth(item) + (item.optional ? parenWidth : 0);

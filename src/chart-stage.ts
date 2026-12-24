@@ -6,9 +6,8 @@ import { GROOVES, grooveFor, kitFor } from "./band/grooves";
 import { createPlayer, type Session } from "./band/player";
 import { soundFiles, soundPath } from "./band/sampler";
 import { tastesOf } from "./band/taste";
-import { BOOKS } from "./books";
 import type { Song } from "./catalog";
-import { removeSong, removeVariation, saveLyrics, saveVariation, styleNamed } from "./charts";
+import { chartName, removeSong, removeVariation, saveLyrics, saveVariation, styleNamed } from "./charts";
 import { h, icon } from "./dom";
 import { saveSong } from "./drafts";
 import { chordPad } from "./editor/chord-pad";
@@ -42,16 +41,14 @@ const FULL_VOLUME = 0.8;
 const CHORD = /^\d+:\d+$/;
 
 const styleOf = ({ created, style }: Song, feel?: string) => (created ? styleNamed(feel ?? created.style) : style);
-const grooveOf = (song: Song, feel?: string) => GROOVES.find(({ id }) => id === practiceOf(song.slug).groove) ?? grooveFor(styleOf(song, feel).id);
+const grooveOf = (song: Song, feel?: string) => GROOVES.find(({ id }) => id === practiceOf(song.slug).groove) ?? grooveFor(styleOf(song, feel).id, feel);
 const kitOf = (song: Song, feel?: string) => kitFor(grooveOf(song, feel), bandSettings.get().kit);
 
 export const soundsOf = (song: Song) => soundFiles(kitOf(song), bandSettings.get().sound).map(soundPath);
 
 function scansOf(song: Song, { source }: Chart) {
-  if (!source) return [];
-  const book = BOOKS.find(({ id }) => id === source.book)!;
-  const end = song.scans.find((scan) => scan.book === book && scan.page === source.page)?.end ?? source.page;
-  return Array.from({ length: Math.min(2, end - source.page + 1) }, (_, at) => scanImage(book, source.page + at));
+  const scan = song.scans.find(({ book, page }) => book.id === source?.book && page === source.page) ?? song.scans[0];
+  return scan ? Array.from({ length: Math.min(2, scan.end - scan.page + 1) }, (_, at) => scanImage(scan.book, scan.page + at)) : [];
 }
 
 type Host = { element: HTMLElement; footer: HTMLElement; variation?: string; startEditing: boolean };
@@ -77,7 +74,7 @@ export const chartStage = (song: Song, file: SongFile, host: Host): MakeStage =>
   const key = () => practiceOf(song.slug).key ?? original.key;
   const tempo = () => practiceOf(song.slug).tempo ?? original.tempo;
   const groove = () => grooveOf(song, original.feel);
-  const printed = () => ({ tempo: original.tempo, groove: grooveFor(styleOf(song, original.feel).id).id, key: original.key });
+  const printed = () => ({ tempo: original.tempo, groove: grooveFor(styleOf(song, original.feel).id, original.feel).id, key: original.key });
   const practise = (change: Partial<ReturnType<typeof printed>>) =>
     setPractice(song.slug, Object.fromEntries(Object.entries(change).map(([field, value]) => [field, value === printed()[field as keyof ReturnType<typeof printed>] ? undefined : value])));
   const mode = () => {
@@ -154,7 +151,7 @@ export const chartStage = (song: Song, file: SongFile, host: Host): MakeStage =>
   const keyMenu = h("div", { className: "menu up panel" });
   const showMenu = h("div", { className: "menu up panel" });
   const pencilMenu = h("div", { className: "menu up" },
-    menuItem({ label: song.created ? "Edit Song" : "Edit Clean Chart", leading: icon("chart"), select: () => editSong() }),
+    menuItem({ label: `Edit ${chartName(song)}`, leading: icon("chart"), select: () => editSong() }),
     menuItem({ label: "New Variation", leading: icon("plus"), select: () => create() }),
   );
   popovers.attach(band, bandMenu, () => {
@@ -370,7 +367,7 @@ export const chartStage = (song: Song, file: SongFile, host: Host): MakeStage =>
       items: SHEET_MODES.filter((option) => option !== "compare" || images.length > 0).map((option) => ({ label: MODES[option], leading: icon(option), checked: option === mode(), select: () => (sheetDisplay.set({ mode: option }), label()) })),
     }),
     versions: () => [
-      { label: song.created ? "Original" : "Clean Chart", note: changedBy ? `Edited by ${changedBy.name}` : undefined, leading: author ? avatar(author) : icon("chart"), checked: !chosen, select: () => choose(undefined) },
+      { label: song.created ? "Original" : chartName(song), note: changedBy ? `Edited by ${changedBy.name}` : undefined, leading: author ? avatar(author) : icon("chart"), checked: !chosen, select: () => choose(undefined) },
       ...variations.map(({ id, name, author, mine }) => ({ label: name, note: mine ? undefined : author.name, leading: avatar(author), checked: id === chosen, select: () => choose(id) })),
       { label: "New Variation", leading: icon("plus"), select: () => create() },
     ],
