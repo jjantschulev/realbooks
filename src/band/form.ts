@@ -5,11 +5,11 @@ import { spot } from "../music/changes.ts";
 import { TICKS } from "../music/duration.ts";
 import { parsePitch, pitchClass } from "../music/pitch.ts";
 import { fitsOf, type Fit } from "../music/scale.ts";
-import { playOrder, spansOf } from "../music/timeline.ts";
+import { spansOf } from "../music/timeline.ts";
 
 export type Harmony = { at: number; ticks: number; symbol: string; chord: Chord; fits: Fit[]; tonic: number };
-export type Close = "four" | "phrase" | "section" | "form";
-export type Cell = { at: number; index: number; beats: number; unit: number; harmony: Harmony[]; place: number; closes?: Close };
+export type Close = "four" | "phrase" | "section" | "form" | "block";
+export type Cell = { at: number; index: number; position: number; beats: number; unit: number; harmony: Harmony[]; place: number; closes?: Close };
 export type Chorus = { cells: Cell[]; bars: { bar: number; at: number; ticks: number }[]; ticks: number; bpm: (tempo: number) => number };
 
 const GROUPS: Record<string, number[]> = { "2/2": [4], "4/4": [4], "3/4": [3], "2/4": [2], "5/4": [3, 2], "6/4": [3, 3], "6/8": [3, 3], "3/8": [3], "9/8": [3, 3, 3], "12/8": [3, 3, 3, 3] };
@@ -18,11 +18,10 @@ const PHRASE = 8;
 
 type Placed = Omit<Cell, "index" | "place" | "closes"> & { opens: boolean; section: string };
 
-export function chorusOf(chart: Chart, { compound, ...pass }: { last: boolean; compound?: boolean }): Chorus {
+export function chorusOf(chart: Chart, order: number[], { compound = false } = {}): Chorus {
   const timing = meters(chart);
   const spans = spansOf(chart);
   const { chords } = analyse(chart);
-  const order = playOrder(chart, pass);
   const bars: Chorus["bars"] = [];
   const placed: Placed[] = [];
   let at = 0;
@@ -42,7 +41,7 @@ export function chorusOf(chart: Chart, { compound, ...pass }: { last: boolean; c
         const { tonality } = chords.get(spot(bar, index))!;
         return [{ at: at + begin, ticks: end - begin, symbol: span.symbol, chord, fits: fitsOf(chord, tonality), tonic: pitchClass(parsePitch(tonality.tonic)) }];
       });
-      placed.push({ at: at + from, beats, unit, harmony, section, opens: group === 0 && opensPhrase(chart, order, position) });
+      placed.push({ at: at + from, position, beats, unit, harmony, section, opens: group === 0 && opensPhrase(chart, order, position) });
       return until;
     }, 0);
     bars.push({ bar, at, ticks });

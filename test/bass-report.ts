@@ -5,13 +5,14 @@ import { chorusOf, type Harmony } from "../src/band/form.ts";
 import { GROOVES, type Feel } from "../src/band/grooves.ts";
 import { dice } from "../src/band/random.ts";
 import type { Chart } from "../src/music/chart.ts";
+import { playOrder } from "../src/music/timeline.ts";
 
 export type Setting = { feel?: Feel; taste: BassTaste; tempo?: number; choruses?: number };
 type Heard = BassNote & { harmony: Harmony; next?: Harmony; arrives: boolean; beat: number; bar: number };
 
 export function played(chart: Chart, seed: number, { feel = GROOVES[0].lift!, taste, tempo = 160, choruses = 4 }: Setting): Heard[] {
-  const { cells: plain, ticks, bpm } = chorusOf(chart, { last: false });
-  const cells = plain.map((cell) => ({ ...cell, feel }));
+  const { cells: plain, ticks, bpm } = chorusOf(chart, playOrder(chart));
+  const cells = plain.map((cell) => ({ ...cell, feel, arc: 0.5, by: "you" as const }));
   let approach: Approach = OPENING;
   const harmonies = cells.flatMap(({ harmony }) => harmony);
   return Array.from({ length: choruses }, (_, chorus) => {

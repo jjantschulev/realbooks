@@ -24,9 +24,9 @@ export const introLength = ({ bars }: Chart) => {
   return end < 0 ? 0 : end;
 };
 
-type Pass = { first?: boolean; last?: boolean };
+type Reading = { first?: boolean; last?: boolean; wholeTwice?: boolean };
 
-export function playOrder(chart: Chart, { first = false, last = false }: Pass = {}): number[] {
+export function playOrder(chart: Chart, { first = false, last = false, wholeTwice = false }: Reading = {}): number[] {
   const { bars } = chart;
   const intro = introLength(chart);
   const jumpAt = bars.findIndex(({ jump, afterSolos }) => jump && (!afterSolos || last));
@@ -47,10 +47,11 @@ export function playOrder(chart: Chart, { first = false, last = false }: Pass = 
     while (at < end && (bars[at].ending || at === from)) highest = Math.max(highest, bars[at++].ending ?? 0);
     return highest;
   };
-  const isWholeForm = (start: number, stop: number) => start === top && bars.slice(stop + 1, end).every(({ pickup }) => pickup) && !bars.some(({ ending }) => ending);
+  const isWholeForm = (start: number, stop: number) => !wholeTwice && start === top && bars.slice(stop + 1, end).every(({ pickup }) => pickup) && !bars.some(({ ending }) => ending);
 
-  let at = first ? bars.findIndex(({ pickup }) => !pickup) : top;
-  let jumped = false;
+  const landing = () => (bars[jumpAt].jump!.startsWith("D.S.") ? bars.findIndex(({ segno }) => segno) : top);
+  let jumped = bars[jumpAt]?.afterSolos === true;
+  let at = jumped ? landing() : first ? bars.findIndex(({ pickup }) => !pickup) : top;
   const passes = new Map<number, number>();
   while (at < end) {
     const bar = bars[at];
@@ -62,10 +63,10 @@ export function playOrder(chart: Chart, { first = false, last = false }: Pass = 
       continue;
     }
     if (!bar.pickup || first) order.push(at);
-    const landing = jumped || (last && jumpAt < 0);
-    if (bar.fine && landing && (jumped ? bars[jumpAt].jump!.endsWith("Fine") : true)) return order;
+    const leaves = jumped || (last && jumpAt < 0);
+    if (bar.fine && leaves && (jumped ? bars[jumpAt].jump!.endsWith("Fine") : true)) return order;
     if (aim && jumped && bar.ending === aim && bars[at + 1]?.ending !== aim) return order;
-    if (bar.toCoda && landing && coda > at) return [...order, ...bars.slice(coda).map((_, offset) => coda + offset)];
+    if (bar.toCoda && leaves && coda > at) return [...order, ...bars.slice(coda).map((_, offset) => coda + offset)];
     if (closes(bar) && !jumped && !isWholeForm(start, at)) {
       const wanted = bar.ending ? endingsFrom(at) : 2;
       if (pass < Math.max(wanted, 2) && !(bar.ending && bar.ending === wanted)) {
@@ -76,7 +77,7 @@ export function playOrder(chart: Chart, { first = false, last = false }: Pass = 
     }
     if (at === jumpAt && !jumped) {
       jumped = true;
-      at = bar.jump!.startsWith("D.S.") ? bars.findIndex(({ segno }) => segno) : top;
+      at = landing();
       continue;
     }
     at++;

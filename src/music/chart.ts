@@ -1,3 +1,4 @@
+import { isArrangement, ownBars, type Block } from "./blocks.ts";
 import { parseChord } from "./chord.ts";
 import { isWhole, parseDuration, TICKS, tickOfBeat, tupletGroups } from "./duration.ts";
 import { isKey } from "./key.ts";
@@ -45,12 +46,18 @@ export type Chart = {
   feel: string;
   tempo: number;
   alternatesNote?: string;
+  arrangement?: Block[];
   bars: Bar[];
 };
 
 export const hasNotes = ({ bars }: Chart) => bars.some(({ notes }) => notes);
 export const writtenBars = ({ bars }: Chart) => bars.findLastIndex(({ notes, chords }) => notes || chords) + 1;
-export const writtenPart = (chart: Chart): Chart => ({ ...chart, bars: chart.bars.slice(0, writtenBars(chart) || undefined) });
+const LINE = 4;
+export function writtenPart(chart: Chart): Chart {
+  const first = Math.max(0, chart.bars.findIndex(({ pickup }) => !pickup));
+  const written = writtenBars(chart);
+  return written ? { ...chart, bars: chart.bars.slice(0, first + Math.ceil(Math.max(0, written - first) / LINE) * LINE || written) } : chart;
+}
 export const hasAlternates = ({ bars }: Chart) => bars.some(({ alternates }) => alternates);
 
 export const isNote = (event: Event): event is Note => "pitch" in event;
@@ -75,7 +82,7 @@ export function meters(chart: Chart): Meter[] {
 }
 
 const FIELDS: Record<string, string[]> = {
-  chart: ["song", "title", "composer", "source", "key", "time", "feel", "tempo", "alternatesNote", "bars"],
+  chart: ["song", "title", "composer", "source", "key", "time", "feel", "tempo", "alternatesNote", "arrangement", "bars"],
   bar: ["pickup", "section", "key", "time", "repeat", "ending", "barline", "segno", "coda", "toCoda", "fine", "jump", "afterSolos", "text", "break", "chords", "alternates", "notes"],
   note: ["pitch", "rest", "duration", "tie", "optional", "grace", "marks"],
   chord: ["beat", "symbol", "optional"],
@@ -173,11 +180,17 @@ function readFaults(chart: Chart): string[] {
     for (const [kind, chords = []] of rowsOf(bar)) chords.forEach(({ beat, symbol }) => check(tickOfBeat(beat) < ticks, where, `${kind} ${symbol} on beat ${beat} is outside the bar`));
   });
   const has = (test: (bar: Bar) => unknown) => chart.bars.some((bar) => test(bar));
+  if (chart.arrangement !== undefined) {
+    check(isArrangement(chart.arrangement), "arrangement", "it is not readable");
+    if (isArrangement(chart.arrangement)) chart.arrangement.forEach((block, at) => ownBars(block) && faultsInOwn(chart, ownBars(block)!).forEach((fault) => check(false, `block ${at}`, fault)));
+  }
   check(!has(({ toCoda }) => toCoda) || has(({ coda }) => coda), "form", "there is a To Coda but no coda");
   check(!has(({ jump }) => jump?.startsWith("D.S.")) || has(({ segno }) => segno), "form", "there is a D.S. but no segno");
   check(!has(({ jump }) => jump?.endsWith("Fine")) || has(({ fine }) => fine), "form", "there is an al Fine but no Fine");
   return problems;
 }
+
+export const faultsInOwn = ({ arrangement, ...chart }: Chart, bars: Bar[]) => faultsIn({ ...chart, bars });
 
 export function slipsIn(chart: Chart): string[] {
   const { problems, check } = checklist();

@@ -6,11 +6,12 @@ import type { FeltCell, Groove } from "./grooves.ts";
 import type { Hands } from "./kits.ts";
 import { beginning, type Hit, type Phrase, type Voice } from "./phrases.ts";
 import { clamp, mix, pick, type Random } from "./random.ts";
+import { soloBars } from "./solo.ts";
 import { isRideOnly, keepTime } from "./time.ts";
 
 export type DrumHit = { at: number; voice: Voice; gain: number };
 export type DrumTaste = { out: number; energy: number; fills: number; comping: number; ride: number; kick: number };
-export type DrumOptions = { groove: Groove; hands: Hands; taste: DrumTaste; swing: number; bpm: number; arc: number; closing: boolean; dice: (...keys: number[]) => Random; take: Random };
+export type DrumOptions = { groove: Groove; hands: Hands; taste: DrumTaste; swing: number; bpm: number; closing: boolean; dice: (...keys: number[]) => Random; take: Random };
 export type DrumCarry = { landing: Landing; fills: string[]; rest: number };
 export const FRESH: DrumCarry = { landing: "none", fills: [], rest: 99 };
 
@@ -57,8 +58,12 @@ function humanise(take: Random, bpm: number) {
   return (voice: Voice, bar: number, random: Random) => (drift(bar) + (LATE[voice] ?? 0) + (random() + random() - 1) * 4) / beat;
 }
 
+const HIT_ONE: Hit = { voice: "kick", beat: 0, gain: 0.4 };
+
+const turnsOf = (cells: FeltCell[]) => cells.reduce<FeltCell[][]>((turns, cell) => (turns.at(-1)?.[0].by === cell.by ? turns.at(-1)!.push(cell) : turns.push([cell]), turns), []);
+
 export function drumPart(cells: FeltCell[], carry: DrumCarry, options: DrumOptions): { hits: DrumHit[]; carry: DrumCarry } {
-  const { groove, hands, taste, swing, bpm, arc, closing, dice, take } = options;
+  const { groove, hands, taste, swing, bpm, closing, dice, take } = options;
   const phrases = phrasesOf(cells);
   const isFeathered = take() < 0.95 - 0.7 * taste.kick;
   const shape = pick<Shape>(["backbeat", "flat", "strong"], (each) => ({ backbeat: 70, flat: 20, strong: 10 })[each], take);
@@ -70,9 +75,10 @@ export function drumPart(cells: FeltCell[], carry: DrumCarry, options: DrumOptio
   let line: Phrase | undefined;
 
   phrases.forEach((phrase, number) => {
+    const { arc, by } = phrase[0];
     const level = clamp(taste.energy + 0.3 * (arc - 0.4) + 0.08 * (phrases.length > 1 ? number / (phrases.length - 1) - 0.5 : 0));
     const wanted = { out: taste.out, energy: level };
-    const activity = clamp(taste.comping * (0.55 + 0.75 * arc)) * (hands === "brushes" ? 0.6 : 1);
+    const activity = clamp(taste.comping * (0.55 + 0.75 * arc)) * (hands === "brushes" ? 0.6 : 1) * (by === "bass" ? 0.25 : 1);
     const said = converse(phrase, dice(number, 12), { hands, wanted, activity, bpm });
     const isBusy = (cell: FeltCell) => said[phrase.indexOf(cell)].length > 2;
     const kept = keepTime(phrase, line, dice(number, 11), { hands, wanted, loose: taste.ride, bpm, isBusy });
@@ -91,7 +97,7 @@ export function drumPart(cells: FeltCell[], carry: DrumCarry, options: DrumOptio
       landing = "none";
       rest++;
 
-      const isLast = closing && closes === "form";
+      const isLast = closing && cell.index === cells.length - 1;
       const fill = fillFor(cell, recent, random, { hands, wanted, amount: taste.fills, bpm });
       if (fill) {
         recent = [...recent, fill.id].slice(-4);
@@ -117,9 +123,19 @@ export function drumPart(cells: FeltCell[], carry: DrumCarry, options: DrumOptio
     });
   }
 
-  const loudness = mix(0.74, 1.12, clamp(taste.energy + 0.25 * (arc - 0.4)));
+  const style = hands === "brushes" || groove.landings === "soft" ? "soft" : "crash";
+  for (const turn of turnsOf(cells)) {
+    if (turn[0].by !== "drums") continue;
+    soloBars(turn, dice(turn[0].index, 15), { groove, hands, bpm, energy: clamp(taste.energy + 0.35), out: taste.out }).forEach((hits, at) => (bars[turn[at].index] = [...(at ? [] : [HIT_ONE]), ...hits]));
+    const next = turn.at(-1)!.index + 1;
+    if (next < cells.length) bars[next] = [...arriving(style), ...bars[next].filter(({ beat }) => beat > 0)];
+    else landing = closing ? "none" : style;
+  }
+
+  const loudnessOf = ({ arc, by }: FeltCell) => mix(0.74, 1.12, clamp(taste.energy + 0.25 * (arc - 0.4))) * (by === "bass" ? 0.7 : 1);
   const hits = cells.flatMap((cell): DrumHit[] => {
     const random = dice(cell.index, 14);
+    const loudness = loudnessOf(cell);
     return playable(bars[cell.index].map((hit) => ({ ...hit, beat: inBeat(hit.beat, swing) }))).map(({ voice, beat, gain }) => ({
       at: Math.max(0, cell.at + (beat + lateness(voice, cell.index + beat / cell.beats, random)) * cell.unit),
       voice,

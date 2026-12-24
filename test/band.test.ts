@@ -1,31 +1,49 @@
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
-import { chorus, countIn, ending, OPEN, splice, type Carry, type Passage, type Style } from "../src/band/arrange.ts";
+import { countIn, OPEN, perform, ringing, splice, type Carry, type Passage, type Style } from "../src/band/arrange.ts";
 import { GROOVES, grooveFor, kitFor } from "../src/band/grooves.ts";
 import { KITS } from "../src/band/kits.ts";
 import { drumFiles, soundFiles, voicesIn } from "../src/band/sampler.ts";
 import { CHARACTERS, CLASSIC, tastesOf } from "../src/band/taste.ts";
+import { after, opening, passAt, stage, type Pass, type Position } from "../src/music/arrangement.ts";
+import type { Block } from "../src/music/blocks.ts";
 import type { Chart } from "../src/music/chart.ts";
+import { recommended, trading } from "../src/music/recommend.ts";
 import { changes, CYCLE } from "./tunes.ts";
 
 const TUNE = "Cmaj7 | A7b9 | Dm7 G7 | Em7b5 A7 | Dm7 | Db7 | Cmaj7/E Ebdim7 | N.C.";
+const [shard, shards] = (process.env.SHARD ?? "0/1").split("/").map(Number);
+const mine = <T>(list: T[]) => list.filter((_, at) => at % shards === shard);
 const local = existsSync("data/charts") ? readdirSync("data/charts").map((file): Chart => JSON.parse(readFileSync(`data/charts/${file}`, "utf8"))) : [];
-const charts = [...["4/4", "3/4", "2/2", "2/4", "5/4", "6/4", "6/8", "12/8"].map((time) => changes(time, TUNE)), ...local];
+const all = [...["4/4", "3/4", "2/2", "2/4", "5/4", "6/4", "6/8", "12/8"].map((time) => changes(time, TUNE)), ...local];
+const charts = mine(all);
 
 const groove = (id: string) => GROOVES.find((each) => each.id === id)!;
 const styleOf = (id: string, change: Partial<Style> = {}): Style => ({ groove: groove(id), kit: kitFor(groove(id), ""), tempo: 140, tastes: tastesOf(CLASSIC), ...change });
 
-function play(chart: Chart, style: Style, seed: number, choruses = 2): { passages: Passage[]; carry: Carry } {
-  const passages = [countIn(chart, style)];
-  let carry = OPEN;
-  for (let number = 1; number <= choruses; number++) {
-    const made = chorus(chart, style, seed, { number, last: number === choruses, carry });
+const TWICE: Block[] = [{ play: "solo", times: 2 }];
+const FOREVER: Block[] = [{ play: "solo", times: 0 }];
+
+function play(chart: Chart, style: Style, seed: number, blocks = TWICE): { passages: Passage[]; passes: Pass[] } {
+  const staged = stage(chart, blocks);
+  const passOf = (at: Position | undefined) => at && passAt(staged, at);
+  const passages = [countIn(staged.chart, style, passOf(opening(staged))!)];
+  const passes: Pass[] = [];
+  let carry: Carry = OPEN;
+  for (let at = opening(staged); at && passOf(at)!.bars.length; at = after(staged, at)) {
+    const pass = passOf(at)!;
+    const made = perform(staged.chart, style, seed, { pass, next: passOf(after(staged, at)), carry });
     passages.push(made.passage);
+    passes.push(pass);
     carry = made.carry;
   }
-  return { passages: [...passages, ending(chart, style, carry)], carry };
+  return { passages: [...passages, ringing(staged.chart, passes.at(-1), style, carry)], passes };
 }
+const second = (chart: Chart) => {
+  const staged = stage(chart, FOREVER);
+  return { pass: passAt(staged, { block: 0, time: 2 }), next: passAt(staged, { block: 0, time: 3 }), carry: OPEN };
+};
 
 for (const { id, name } of GROOVES) {
   test(`${name} plays every chart inside the form and the range of a bass`, () => {
@@ -43,6 +61,52 @@ for (const { id, name } of GROOVES) {
     });
   });
 }
+
+const BLOCKS: Block[] = [{ play: "intro", over: { last: 4 } }, { play: "head" }, { play: "solo", by: ["bass"] }, { play: "solo", by: ["you", "drums"], every: 4 }, { play: "solo", by: ["drums"] }, { play: "head" }, { play: "ending" }];
+const inTurn = (pass: Pass, passage: Passage, by: string) => pass.turns.filter((turn) => turn.by === by).map(({ from, bars }) => {
+  const last = passage.bars[from + bars - 1];
+  return { start: passage.bars[from].at, end: last.at + last.ticks };
+});
+const inside = <T extends { at: number }>(notes: T[], { start, end }: { start: number; end: number }) => notes.filter(({ at }) => at >= start - 1 && at < end - 1);
+
+for (const id of ["swing", "ballad", "bossa", "latin", "six-eight", "funk", "rock"]) {
+  test(`${id}: solos and trades leave room for the player whose turn it is`, () => {
+    for (const chart of mine(all.slice(0, 60))) for (const blocks of [BLOCKS, trading(chart)]) {
+      const { passages, passes } = play(chart, styleOf(id, { tastes: tastesOf(CHARACTERS[3].touches) }), 5, blocks);
+      passes.forEach((pass, at) => {
+        const passage = passages[at + 1];
+        for (const { at: when, ticks, midi } of passage.bass) assert.ok(when >= 0 && when < passage.ticks && ticks > 0 && midi >= 28 && midi <= 60, `${chart.song}: ${midi} at ${when}`);
+        for (const turn of inTurn(pass, passage, "drums")) {
+          assert.ok(inside(passage.bass, turn).length <= 1, `${chart.song}: the bass rests`);
+          assert.ok(inside(passage.drums, turn).length > 2, `${chart.song}: the drums play`);
+        }
+        for (const turn of inTurn(pass, passage, "bass")) {
+          const line = inside(passage.bass, turn);
+          assert.ok(line.length > 1 && line.every(({ midi }) => midi >= 36), `${chart.song}: a melodic bass solo`);
+        }
+      });
+    }
+  });
+}
+
+test("the head is calmer than the solos, and the solos build", () => {
+  const blocks: Block[] = [{ play: "head" }, { play: "solo", times: 4 }, { play: "head" }, { play: "ending" }];
+  const sum = [0, 0, 0, 0, 0, 0];
+  const hits = [0, 0, 0, 0, 0, 0];
+  for (let seed = 1; seed <= 12; seed++) play(CYCLE, styleOf("swing"), seed, blocks).passages.slice(1, 7).forEach(({ bass, drums }, at) => {
+    sum[at] += bass.length;
+    hits[at] += drums.length;
+  });
+  assert.ok(sum[0] < sum[1] * 0.75 && sum[5] < sum[4] * 0.75, `bass notes ${sum}`);
+  assert.ok(hits[0] < hits[4] && hits[1] < hits[4], `drum hits ${hits}`);
+});
+
+test("the recommended structure of every local chart plays to its end", () => {
+  for (const chart of mine(local)) for (const style of ["swing", "pop-rock"]) {
+    const { passes, passages } = play(chart, styleOf("swing"), 2, recommended(chart, style));
+    assert.ok(passes.length > 0 && passages.at(-1)!.bass.length <= 1, chart.song);
+  }
+});
 
 test("each song style has its own groove, and each groove its own kit until you choose one", () => {
   assert.equal(grooveFor("bossa-samba").id, "bossa");
@@ -76,13 +140,13 @@ test("the band ends on the last chord, with a low root and a cymbal", () => {
 test("a change in the middle keeps what already played, and the bass goes on from the hand's place", () => {
   const swing = styleOf("swing");
   for (let seed = 1; seed < 30; seed++) {
-    const { passage } = chorus(CYCLE, swing, seed, { number: 2, last: false, carry: OPEN });
+    const { passage } = perform(CYCLE, swing, seed, second(CYCLE));
     const from = passage.bars[6].at;
     const played = passage.bass.filter(({ at }) => at < from - 3);
     const [before, latest] = played.slice(-2).map(({ midi }) => midi);
     const goal = passage.bass.find(({ at }) => Math.abs(at - from) < 3)!.midi;
     const wild = { ...swing, tastes: tastesOf(CHARACTERS[4].touches) };
-    const fresh = chorus(CYCLE, wild, seed, { number: 2, last: false, carry: OPEN }, { from, bass: { pitches: [before, latest], goal } });
+    const fresh = perform(CYCLE, wild, seed, second(CYCLE), { from, bass: { pitches: [before, latest], goal } });
     const mixed = splice(passage, fresh.passage, from - 3);
     assert.deepEqual(mixed.bass.slice(0, played.length), played);
     const next = mixed.bass[played.length].midi;

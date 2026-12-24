@@ -182,7 +182,7 @@ test("saved things follow the account, and the last change wins", async () => {
 
 test("the server refuses changes that it cannot read", async () => {
   const cookie = await signIn("anna");
-  for (const wrong of [change("../x", 1, 1), change("a/b", 1, -1), { name: "a/b", value: "{", at: 1 }, { name: "a/b", value: "1" }, null, change("a/b", "x".repeat(5000), 1)]) {
+  for (const wrong of [change("../x", 1, 1), change("a/b", 1, -1), { name: "a/b", value: "{", at: 1 }, { name: "a/b", value: "1" }, null, change("a/b", "x".repeat(33_000), 1)]) {
     assert.equal((await go("/api/sync", { cookie, method: "POST", body: JSON.stringify({ since: 0, changes: [wrong] }) })).status, 400, JSON.stringify(wrong)?.slice(0, 60));
   }
 });

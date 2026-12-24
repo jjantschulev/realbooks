@@ -42,6 +42,8 @@ const ICONS = {
   play: svg('<path d="M7 4.5v15l12.5-7.5z"/>', "currentColor"),
   stop: svg('<rect x="6" y="6" width="12" height="12" rx="2"/>', "currentColor"),
   layers: svg('<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>'),
+  structure: svg('<path d="M4 7h9M18.5 7H20M4 17h1.5M11 17h9"/><circle cx="15.7" cy="7" r="2.5"/><circle cx="8.2" cy="17" r="2.5"/>'),
+  grip: svg('<path d="M5 9h14M5 15h14"/>'),
   edit: svg('<path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19z"/><path d="M14.5 6.5l3 3"/>'),
   trash: svg('<path d="M5 7h14M10 7V4.5h4V7M7 7l1 13h8l1-13"/>'),
   erase: svg('<path d="M9 5h11a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H9l-6-7z"/><path d="M12 9.5l5 5M17 9.5l-5 5"/>'),

@@ -1,11 +1,12 @@
 import { swingAt } from "./clock.ts";
 import { BALLAD, BOLERO, BOOGALOO, BOSSA, COUNTRY, DISCO, FUNK, POP_BALLAD, REGGAE, ROCK, SAMBA, SHUFFLE, SIX_EIGHT, SOUL, STRAIGHT, TUMBAO, TWELVE, TWO_FEEL, WALKING, type FigureBook } from "./figures.ts";
+import type { Soloist } from "../music/blocks.ts";
 import type { Cell } from "./form.ts";
 import { KITS, type Hands, type Kit } from "./kits.ts";
 import type { BookId } from "./phrases.ts";
 
 export type Feel = { figures: FigureBook; held?: boolean; walks?: boolean; drums: Record<Hands, BookId> };
-export type FeltCell = Cell & { feel: Feel };
+export type FeltCell = Cell & { feel: Feel; arc: number; by: Soloist };
 export type Groove = { id: string; name: string; kit: string; swings?: boolean; compound?: boolean; pulse: (bpm: number) => number; styles: string[]; landings: "cymbals" | "soft" | "latin"; feel: Feel; lift?: Feel & { from: number } };
 
 const both = (book: BookId): Record<Hands, BookId> => ({ sticks: book, brushes: book });

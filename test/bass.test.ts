@@ -4,6 +4,7 @@ import { tonesOf } from "../src/band/ear.ts";
 import { chorusOf } from "../src/band/form.ts";
 import { GROOVES } from "../src/band/grooves.ts";
 import { tastesOf } from "../src/band/taste.ts";
+import { playOrder } from "../src/music/timeline.ts";
 import { played, statistics } from "./bass-report.ts";
 import { BLUES, changes, CYCLE, MINOR, RHYTHM, WALTZ } from "./tunes.ts";
 
@@ -52,7 +53,7 @@ test("a tumbao anticipates the root of the next chord", () => {
 
 test("pedal notes hold the dominant before the next phrase", () => {
   const taste = { ...tasteAt(0.45, 0.6), pedal: 1 };
-  const cells = chorusOf(CYCLE, { last: false }).cells;
+  const cells = chorusOf(CYCLE, playOrder(CYCLE)).cells;
   const held = SEEDS.flatMap((seed) => played(CYCLE, seed, { taste, choruses: 6 })).filter(({ bar }) => cells[bar % cells.length].place === 7);
   assert.ok(held.filter(({ midi }) => midi % 12 === 7).length > held.length * 0.4);
 });

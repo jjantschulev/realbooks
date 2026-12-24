@@ -14,9 +14,11 @@ Each module only knows the ones above it.
 | --- | --- | --- |
 | `src/music` | The chart format, chords, keys, transposition, harmonic analysis, reharmonisation ideas, words under notes | `chart.ts` |
 | `src/music/edit` | Every change to a chart as a function from one chart to the next: chords, notes, bars, signs, details | `chords.ts`, `notes.ts`, `form.ts` |
+| `src/music/arrangement.ts` | How a song is played: blocks such as head, solos, trades and ending, and the bars that each one plays | `blocks.ts`, `recommend.ts` |
 | `src/sheet` | Turns a chart into an SVG page and keeps every symbol apart. `paper.ts` holds the two sorts of paper: staves with the melody, and boxes with only the chords | `engrave.ts`, `fit.ts` |
 | `src/band` | Turns a chart into a bass line and drums, and plays them | `arrange.ts`, `player.ts` |
 | `src/editor` | The editor: one desk with the chart and its history, and one pad for each of chords, melody and form | `editor.ts`, `desk.ts` |
+| `src/structure` | The timeline in the bottom bar and the window that changes the structure | `timeline.ts`, `panel.ts` |
 | `src/*.ts` | The app: home, viewer, chart screen, account, offline storage | `main.ts` |
 | `worker` | Sign-in with Whop, sync, `/pages/…` from R2, `/api/charts/…` from D1 | `index.ts` |
 | `scripts/import` | Reads public chord and melody collections and joins them to one library | `merge.ts`, `publish.ts` |
@@ -50,13 +52,31 @@ The same editor writes new songs, corrects a chart and makes a variation. A vari
 - **Rules:** `src/music/edit` keeps every bar full and every tie correct after each change, so a pad cannot make a broken chart. `test/edit.test.ts` checks this with random edits.
 - **Spelling:** `spelling.ts` names a piano key from the chord and the key of the bar.
 
+## The structure
+
+A chart is written once. A short list of blocks says how to play it:
+
+```json
+[{"play": "intro"}, {"play": "head"}, {"play": "solo", "times": 3},
+ {"play": "solo", "by": ["you", "drums"], "every": 4}, {"play": "head", "over": ["B", "C"]}, {"play": "ending"}]
+```
+
+- **`times`:** how often the block plays. `0` means until you move on.
+- **`over`:** the sections to play, `{"last": 8}` for the last bars, or your own bars for an intro or ending. A section that comes back gets a number: A1, A2, B, A3.
+- **`by` and `every`:** who solos, and how many bars each player gets in a trade.
+
+`recommend.ts` makes the structure from the chart. Your own structure is saved in your account, next to your key and tempo. An admin or the author can save one in the chart as `arrangement`, and then everyone starts with it.
+
+`arrangement.ts` is the only file that turns blocks into bars. `stage` puts your own intro and ending around the chart. `passAt` gives the bars, sections and turns of one time through a block, and `after` says what comes next. The player, the band and the timeline all read the same pass.
+
 ## The band
 
-`arrange.ts` plays one chorus at a time. The bass and the drums read the same form, so they agree on phrases, fills and the way back to the top.
+`arrange.ts` plays one pass at a time. The bass and the drums read the same form, so they agree on phrases, fills and the way back to the top. The head is calm, the solos build, and a fill leads into each new block.
 
 - **Grooves:** `grooves.ts` lists every groove, from Swing to Rock, Soul, Shuffle, Country, Reggae and Disco. A chart whose `feel` is the name of a groove starts with it; other charts use the groove of their style.
 - **Bass:** `figures.ts` holds the rhythms of each style. `ear.ts` says how good a note sounds in its place and after the note before. `line.ts` then draws a whole line from those weights. It works with real pitches, not note names, so a leading note always resolves in its own octave.
 - **Drums:** `phrases.json` holds the phrases of each style. `time.ts` keeps time, `comping.ts` answers with a motif and leaves space, and `fills.ts` closes each part of the form. `drums.ts` keeps it playable for two hands and two feet.
+- **Solos:** `solo.ts` builds a drum solo from a few motifs, and `bass-solo.ts` plays a higher, more melodic line. In a trade the bass rests while the drummer solos.
 - **Taste:** a player is one point on a pad: plain to adventurous, and calm to driving. `taste.ts` turns that point into every other setting. A slider that you move yourself stays where you put it.
 - **Kits:** `kits.ts` maps the drum voices to recordings. To add a kit, add its files to `public/sounds` and one line there.
 
