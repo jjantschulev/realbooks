@@ -1,218 +1,131 @@
-import type { Cell } from "./form.ts";
-import { pick, spice, type Random } from "./random.ts";
+import { inBeat } from "./clock.ts";
+import { converse } from "./comping.ts";
+import { arriving, departing, fillFor, isLoud, landingAfter, leavesOneEmpty, restBetweenCrashes, type Fill, type Landing } from "./fills.ts";
+import { phrasesOf } from "./form.ts";
+import type { FeltCell, Groove } from "./grooves.ts";
+import type { Hands } from "./kits.ts";
+import { beginning, type Hit, type Phrase, type Voice } from "./phrases.ts";
+import { clamp, mix, pick, type Random } from "./random.ts";
+import { isRideOnly, keepTime } from "./time.ts";
 
-export const VOICES = [
-  "ride", "bell", "crash", "chick", "hat", "open", "kick", "snare", "ghost", "cross", "high", "floor",
-  "tap", "slap", "sweep", "swish", "brushride", "brushcrash", "brushhat",
-] as const;
-export type Voice = (typeof VOICES)[number];
 export type DrumHit = { at: number; voice: Voice; gain: number };
+export type DrumTaste = { out: number; energy: number; fills: number; comping: number; ride: number; kick: number };
+export type DrumOptions = { groove: Groove; hands: Hands; taste: DrumTaste; swing: number; bpm: number; arc: number; closing: boolean; dice: (...keys: number[]) => Random; take: Random };
+export type DrumCarry = { landing: Landing; fills: string[]; rest: number };
+export const FRESH: DrumCarry = { landing: "none", fills: [], rest: 99 };
 
-type Phrase = { hits: string; weight: number; out?: number };
-type Layer = { every: string[] } | { oneOf: Phrase[] };
-export type DrumBook = { four: Layer[]; three?: Layer[]; fills: Phrase[]; landing: string; fillChance: number };
+const RIGHT: Voice[] = ["crash", "bell", "ride", "open", "hat"];
+const LEFT: Voice[] = ["snare", "cross", "high", "floor", "ghost"];
+const SWEEPS: Voice[] = ["sweep", "swish"];
+const STROKE = 0.08;
 
-const always = (...every: string[]): Layer => ({ every });
-const oneOf = (...phrases: Phrase[]): Layer => ({ oneOf: phrases });
+const isOneHanded = (hits: Hit[]) => hits.every(({ voice }) => voice !== "high" && voice !== "floor" && voice !== "crash") && hits.filter(({ voice }) => voice !== "kick").length <= 4;
 
-export const SWING: DrumBook = {
-  four: [
-    oneOf(
-      { hits: "ride@1:.72 ride@2:.95 ride@2.5:.5 ride@3:.72 ride@4:.95 ride@4.5:.5", weight: 7 },
-      { hits: "ride@1:.72 ride@2:.95 ride@3:.72 ride@4:.95 ride@4.5:.5", weight: 2.5 },
-      { hits: "ride@1:.72 ride@2:.95 ride@2.5:.5 ride@3:.72 ride@4:.95", weight: 2.5 },
-      { hits: "ride@1:.72 ride@2:.95 ride@3:.72 ride@4:.95", weight: 1.5 },
-      { hits: "ride@1:.72 ride@1.5:.5 ride@2:.95 ride@3:.72 ride@4:.95 ride@4.5:.5", weight: 1.5, out: 0.3 },
-      { hits: "ride@1:.72 ride@2:.95 ride@2.5:.5 ride@3.5:.7 ride@4:.95 ride@4.5:.5", weight: 1, out: 0.5 },
-    ),
-    always("chick@2:.8 chick@4:.8", "chick@2:.8 chick@4:.8"),
-    always("kick@1:.16 kick@2:.12 kick@3:.16 kick@4:.12"),
-    oneOf(
-      { hits: "", weight: 6 },
-      { hits: "ghost@4.5:.6", weight: 3 },
-      { hits: "ghost@2.5:.6", weight: 3 },
-      { hits: "snare@2.5:.32", weight: 1.5 },
-      { hits: "snare@4.5:.34", weight: 2 },
-      { hits: "ghost@1.5:.6 ghost@3:.5", weight: 1.5, out: 0.1 },
-      { hits: "snare@1:.3 snare@2.5:.34", weight: 1.2, out: 0.15 },
-      { hits: "kick@4.5:.42", weight: 1.5, out: 0.1 },
-      { hits: "snare@2.5:.34 kick@4.5:.42", weight: 1.2, out: 0.25 },
-      { hits: "snare@2.5:.36 snare@3.5:.34 kick@4.5:.45", weight: 0.9, out: 0.45 },
-      { hits: "ghost@2.67:.6 ghost@3:.6 ghost@3.33:.6 snare@4:.34", weight: 0.8, out: 0.5 },
-    ),
-  ],
-  three: [
-    oneOf(
-      { hits: "ride@1:.78 ride@2:.85 ride@2.5:.5 ride@3:.8", weight: 6 },
-      { hits: "ride@1:.78 ride@2:.85 ride@3:.8 ride@3.5:.5", weight: 3 },
-      { hits: "ride@1:.78 ride@2:.85 ride@3:.8", weight: 2 },
-      { hits: "ride@1:.78 ride@2.5:.75 ride@3:.8 ride@3.5:.5", weight: 1, out: 0.4 },
-    ),
-    always("chick@2:.8", "chick@2:.75 chick@3:.6"),
-    always("kick@1:.24"),
-    oneOf(
-      { hits: "", weight: 5 },
-      { hits: "ghost@3:.6", weight: 2.5 },
-      { hits: "ghost@2.5:.6", weight: 2.5 },
-      { hits: "snare@2.5:.32", weight: 1.5 },
-      { hits: "ghost@3.5:.6", weight: 1.5 },
-      { hits: "kick@2.5:.36", weight: 1, out: 0.25 },
-      { hits: "snare@2:.3 snare@3.5:.34", weight: 1, out: 0.3 },
-    ),
-  ],
-  fills: [
-    { hits: "snare@3:.34 snare@3.5:.3 snare@4:.42 snare@4.5:.36", weight: 3 },
-    { hits: "snare@3:.36 snare@3.33:.3 snare@3.67:.32 high@4:.5 floor@4.5:.5", weight: 3 },
-    { hits: "high@3:.5 high@3.5:.44 floor@4:.55 kick@4.5:.5", weight: 2.5 },
-    { hits: "snare@2.5:.36 snare@3:.3 high@3.5:.5 snare@4:.38 kick@4.5:.5", weight: 2 },
-    { hits: "snare@4:.42 kick@4.5:.5", weight: 3 },
-    { hits: "snare@2:.3 snare@2.33:.28 snare@2.67:.32 high@3:.5 high@3.33:.42 high@3.67:.46 floor@4:.55 floor@4.33:.46 floor@4.67:.5", weight: 1.2, out: 0.35 },
-    { hits: "snare@1.5:.36 snare@2.5:.38 snare@3.5:.4 kick@4:.45 snare@4.5:.42", weight: 1, out: 0.5 },
-  ],
-  landing: "crash@1:.6 kick@1:.5",
-  fillChance: 0.8,
-};
+const MOMENT = 0.06;
 
-export const BRUSHES: DrumBook = {
-  four: [
-    always("sweep@1:.8 sweep@2:.7 sweep@3:.8 sweep@4:.7"),
-    always("chick@2:.55 chick@4:.55"),
-    oneOf(
-      { hits: "tap@2:.42 tap@4:.42", weight: 5 },
-      { hits: "tap@2:.42 tap@2.5:.26 tap@4:.42", weight: 3 },
-      { hits: "tap@2:.42 tap@4:.42 tap@4.5:.26", weight: 3 },
-      { hits: "tap@2:.42 tap@2.5:.26 tap@4:.42 tap@4.5:.26", weight: 2 },
-      { hits: "tap@1.67:.24 tap@2:.42 tap@4:.42 tap@4.67:.26", weight: 1, out: 0.25 },
-    ),
-    oneOf({ hits: "", weight: 4 }, { hits: "kick@1:.24", weight: 3 }, { hits: "kick@1:.24 kick@3:.18", weight: 1.5 }, { hits: "kick@4.5:.24", weight: 0.8, out: 0.3 }),
-  ],
-  three: [
-    always("sweep@1:.8 sweep@2:.65 sweep@3:.65"),
-    always("chick@2:.5"),
-    oneOf({ hits: "tap@2:.4 tap@3:.34", weight: 4 }, { hits: "tap@2:.4 tap@2.5:.26 tap@3:.36", weight: 3 }, { hits: "tap@2:.38", weight: 2 }),
-    oneOf({ hits: "", weight: 2 }, { hits: "kick@1:.24", weight: 3 }),
-  ],
-  fills: [
-    { hits: "tap@3:.36 tap@3.33:.32 tap@3.67:.36 slap@4:.36", weight: 3 },
-    { hits: "tap@3:.36 tap@3.5:.32 tap@4:.4 tap@4.5:.34", weight: 3 },
-    { hits: "slap@4:.36 tap@4.5:.3", weight: 2 },
-    { hits: "tap@3.5:.34 swish@4:.8 kick@4.5:.26", weight: 1.5 },
-  ],
-  landing: "brushride@1:.6 kick@1:.3",
-  fillChance: 0.55,
-};
+const momentsOf = (hits: Hit[]) =>
+  hits.toSorted((a, b) => a.beat - b.beat).reduce<Hit[][]>((moments, hit) => (hit.beat - (moments.at(-1)?.[0].beat ?? -1) < MOMENT ? moments.at(-1)!.push(hit) : moments.push([hit]), moments), []);
 
-export const BOSSA_DRUMS: DrumBook = {
-  four: [
-    always("hat@1:.6 hat@1.5:.42 hat@2:.55 hat@2.5:.42 hat@3:.6 hat@3.5:.42 hat@4:.55 hat@4.5:.42"),
-    always("kick@1:.42 kick@2.5:.28 kick@3:.42 kick@4.5:.28"),
-    always("cross@1:.6 cross@2.5:.55 cross@4:.6", "cross@2:.6 cross@3.5:.55"),
-    oneOf({ hits: "", weight: 6 }, { hits: "open@4.5:.34", weight: 0.8, out: 0.2 }, { hits: "ghost@3:.4", weight: 1 }),
-  ],
-  fills: [
-    { hits: "cross@3:.55 cross@3.5:.5 cross@4:.6", weight: 3 },
-    { hits: "high@3:.42 high@3.5:.38 floor@4:.45 floor@4.5:.42", weight: 2 },
-    { hits: "snare@3.5:.32 snare@4:.36 snare@4.5:.34", weight: 2 },
-    { hits: "open@4:.4", weight: 1.5 },
-  ],
-  landing: "crash@1:.38 kick@1:.4",
-  fillChance: 0.6,
-};
-
-export const LATIN: DrumBook = {
-  four: [
-    always(
-      "bell@1:.6 bell@2:.55 bell@2.5:.4 bell@3.5:.45 bell@4:.55 bell@4.5:.4",
-      "bell@1:.6 bell@1.5:.4 bell@2.5:.45 bell@3:.55 bell@3.5:.4 bell@4.5:.45",
-    ),
-    always("chick@2:.6 chick@4:.6"),
-    always("kick@2.5:.42 kick@4:.42"),
-    always("cross@2:.5 high@4:.4 high@4.5:.42", "cross@2:.5 floor@4:.36"),
-  ],
-  fills: [
-    { hits: "high@3:.5 high@3.5:.45 floor@4:.52 floor@4.5:.48", weight: 3 },
-    { hits: "snare@2.5:.36 snare@3:.34 high@3.5:.48 floor@4:.52 kick@4.5:.45", weight: 3 },
-    { hits: "snare@3:.36 snare@3.25:.3 snare@3.5:.34 snare@3.75:.3 high@4:.5 floor@4.5:.5", weight: 2 },
-  ],
-  landing: "crash@1:.55 kick@1:.5",
-  fillChance: 0.85,
-};
-
-export const FUNK: DrumBook = {
-  four: [
-    always("hat@1:.7 hat@1.5:.48 hat@2:.65 hat@2.5:.48 hat@3:.7 hat@3.5:.48 hat@4:.65 hat@4.5:.48"),
-    always("snare@2:.62 snare@4:.62"),
-    oneOf(
-      { hits: "kick@1:.6 kick@2.5:.5 kick@3.5:.5", weight: 4 },
-      { hits: "kick@1:.6 kick@1.5:.45 kick@3:.55", weight: 3 },
-      { hits: "kick@1:.6 kick@2.5:.5 kick@3:.5 kick@4.5:.45", weight: 3 },
-      { hits: "kick@1:.6 kick@2.75:.45 kick@3.5:.5", weight: 1.5, out: 0.3 },
-    ),
-    oneOf({ hits: "", weight: 4 }, { hits: "ghost@2.75:.6 ghost@3.25:.6", weight: 2 }, { hits: "ghost@1.75:.6 ghost@4.75:.6", weight: 2, out: 0.1 }, { hits: "open@4.5:.4", weight: 1 }),
-  ],
-  fills: [
-    { hits: "snare@3:.45 snare@3.5:.45 snare@4:.55 snare@4.5:.5", weight: 3 },
-    { hits: "snare@3:.5 snare@3.25:.36 snare@3.5:.42 snare@3.75:.36 high@4:.55 high@4.25:.46 floor@4.5:.55 floor@4.75:.48", weight: 2.5 },
-    { hits: "high@3.5:.5 floor@4:.55 kick@4.5:.55", weight: 2 },
-  ],
-  landing: "crash@1:.6 kick@1:.6",
-  fillChance: 0.8,
-};
-
-export const EVEN: DrumBook = {
-  four: [
-    oneOf(
-      { hits: "ride@1:.75 ride@1.5:.5 ride@2:.7 ride@2.5:.5 ride@3:.75 ride@3.5:.5 ride@4:.7 ride@4.5:.5", weight: 4 },
-      { hits: "ride@1:.75 ride@2:.7 ride@2.5:.5 ride@3:.75 ride@3.5:.5 ride@4:.7", weight: 3 },
-      { hits: "ride@1:.75 ride@1.5:.5 ride@2.5:.65 ride@3:.6 ride@4:.7 ride@4.5:.5", weight: 2, out: 0.2 },
-    ),
-    always("chick@2:.6 chick@4:.6"),
-    oneOf({ hits: "kick@1:.36", weight: 3 }, { hits: "kick@1:.36 kick@2.5:.3", weight: 3 }, { hits: "kick@1:.36 kick@3.5:.32", weight: 2 }),
-    oneOf({ hits: "cross@4:.42", weight: 3 }, { hits: "cross@3:.42", weight: 3 }, { hits: "ghost@2.5:.6 cross@4:.42", weight: 2 }, { hits: "", weight: 2 }, { hits: "snare@3.5:.32", weight: 1, out: 0.3 }),
-  ],
-  fills: [
-    { hits: "high@3:.44 high@3.5:.4 floor@4:.5 floor@4.5:.44", weight: 3 },
-    { hits: "snare@3:.34 snare@3.5:.32 high@4:.46 floor@4.5:.48", weight: 3 },
-    { hits: "snare@3.5:.34 kick@4:.42 snare@4.5:.38", weight: 2 },
-  ],
-  landing: "crash@1:.5 kick@1:.4",
-  fillChance: 0.7,
-};
-
-const read = (hits: string) =>
-  hits.split(" ").filter(Boolean).map((token) => {
-    const [voice, at, gain] = token.split(/[@:]/);
-    return { voice: voice as Voice, beat: Number(at) - 1, gain: Number(gain) };
+function playable(hits: Hit[]): Hit[] {
+  return momentsOf(hits).flatMap((together) => {
+    const loudest = (voices: Voice[], count: number) => voices.flatMap((voice) => together.filter((hit) => hit.voice === voice).sort((a, b) => b.gain - a.gain).slice(0, 1)).slice(0, count);
+    const right = loudest(RIGHT, 1);
+    const isHat = right.some(({ voice }) => voice === "hat" || voice === "open");
+    const rest = [...new Set(together.map(({ voice }) => voice))].filter((voice) => !RIGHT.includes(voice) && !LEFT.includes(voice) && !(voice === "chick" && isHat));
+    return [...right, ...loudest(LEFT, right.length ? 1 : 2), ...loudest(rest, rest.length)];
   });
-
-export type DrumOptions = { book: DrumBook; adventure: number; swing: number; random: Random };
-
-export function drumPart(cells: Cell[], afterFill: boolean, { book, adventure, swing, random }: DrumOptions): DrumHit[] {
-  const hits: DrumHit[] = [];
-  let landing = afterFill;
-  for (const cell of cells) {
-    const { at, beats, unit, place, phraseEnd, formEnd } = cell;
-    const layers = beats === 3 && book.three ? book.three : book.four;
-    const choose = (phrases: Phrase[]) => pick(phrases, (phrase) => spice(phrase, adventure), random).hits;
-    const play = (phrase: string, offset = 0) =>
-      read(phrase).map((hit) => ({ ...hit, beat: hit.beat - offset })).filter(({ beat }) => beat >= 0 && beat < beats);
-    const isFill = phraseEnd && beats > 1 && random() < (formEnd ? 1 : book.fillChance);
-    const groove = layers.flatMap((layer) => play("every" in layer ? layer.every[place % layer.every.length] : choose(layer.oneOf)));
-    const fill = isFill ? play(choose(book.fills), 4 - beats) : [];
-    const opening = Math.min(...fill.map(({ beat }) => beat));
-    const kept = groove.filter(({ voice, beat }) => beat < opening || voice === "ride" || voice === "chick" || voice === "sweep");
-    const arrival = landing ? play(book.landing) : [];
-    for (const { voice, beat, gain } of [...arrival, ...kept, ...fill]) {
-      const whole = Math.floor(beat);
-      const placed = beat - whole === 0.5 ? whole + swing : beat;
-      hits.push({ voice, at: at + placed * unit + (random() - 0.5) * 0.5, gain: gain * (0.92 + random() * 0.16) });
-    }
-    landing = isFill;
-  }
-  return hits.sort((a, b) => a.at - b.at);
 }
 
-export const voicesOf = ({ four, three = [], fills, landing }: DrumBook): Voice[] => {
-  const layers = [...four, ...three].flatMap((layer) => ("every" in layer ? layer.every : layer.oneOf.map(({ hits }) => hits)));
-  return [...new Set([...layers, ...fills.map(({ hits }) => hits), landing].flatMap((hits) => read(hits).map(({ voice }) => voice)))];
-};
+function feetOf(cell: FeltCell, { taste, bpm }: DrumOptions, isFeathered: boolean, random: Random): Hit[] {
+  const { beats } = cell;
+  const foot = (voice: Voice, gain: number, ...at: number[]) => at.filter((beat) => beat < beats).map((beat): Hit => ({ voice, beat, gain }));
+  const backbeat = foot("chick", 0.76, 1, 3);
+  const loose = random() < 0.25 * taste.ride ** 2;
+  const chicks = !loose ? backbeat : pick([[...backbeat, ...foot("chick", 0.5, 3.5)], foot("chick", 0.6, 0, 1, 2, 3), foot("chick", 0.66, 1, 2.5, 3)], () => 1, random);
+  const feathers = !isFeathered || bpm > 260 ? [] : foot("kick", 0.13, ...(bpm < 200 ? [0, 1, 2, 3] : [0, 2]));
+  return [...chicks, ...feathers];
+}
+
+type Shape = "backbeat" | "flat" | "strong";
+const LEAN: Record<Shape, [number, number]> = { backbeat: [1, 1], flat: [1.12, 0.9], strong: [1.24, 0.8] };
+const LATE: Partial<Record<Voice, number>> = { chick: -8, snare: 3, ghost: 3, cross: 2 };
+
+function humanise(take: Random, bpm: number) {
+  const [slow, slower] = [take() * 6.28, take() * 6.28];
+  const drift = (bar: number) => 2.6 * Math.sin(bar / 1.3 + slow) + 1.8 * Math.sin(bar / 2.9 + slower);
+  const beat = 60000 / bpm;
+  return (voice: Voice, bar: number, random: Random) => (drift(bar) + (LATE[voice] ?? 0) + (random() + random() - 1) * 4) / beat;
+}
+
+export function drumPart(cells: FeltCell[], carry: DrumCarry, options: DrumOptions): { hits: DrumHit[]; carry: DrumCarry } {
+  const { groove, hands, taste, swing, bpm, arc, closing, dice, take } = options;
+  const phrases = phrasesOf(cells);
+  const isFeathered = take() < 0.95 - 0.7 * taste.kick;
+  const shape = pick<Shape>(["backbeat", "flat", "strong"], (each) => ({ backbeat: 70, flat: 20, strong: 10 })[each], take);
+  const lateness = humanise(take, bpm);
+  const bars: Hit[][] = cells.map(() => []);
+  const fills: (Fill & { from: number })[] = [];
+  let { landing, rest } = carry;
+  let recent = carry.fills;
+  let line: Phrase | undefined;
+
+  phrases.forEach((phrase, number) => {
+    const level = clamp(taste.energy + 0.3 * (arc - 0.4) + 0.08 * (phrases.length > 1 ? number / (phrases.length - 1) - 0.5 : 0));
+    const wanted = { out: taste.out, energy: level };
+    const activity = clamp(taste.comping * (0.55 + 0.75 * arc)) * (hands === "brushes" ? 0.6 : 1);
+    const said = converse(phrase, dice(number, 12), { hands, wanted, activity, bpm });
+    const isBusy = (cell: FeltCell) => said[phrase.indexOf(cell)].length > 2;
+    const kept = keepTime(phrase, line, dice(number, 11), { hands, wanted, loose: taste.ride, bpm, isBusy });
+    line = kept.at(-1)!.phrase;
+
+    phrase.forEach((cell, at) => {
+      const random = dice(cell.index, 13);
+      const { beats, closes } = cell;
+      const feet = isRideOnly(kept[at].phrase) ? feetOf(cell, options, isFeathered, random) : [];
+      const kicks = said[at].filter(({ voice }) => voice === "kick").map(({ beat }) => Math.floor(beat));
+      const time = beginning(kept[at].hits, beats).map((hit) => (hit.voice !== "ride" || !groove.swings || hit.beat % 1 ? hit : { ...hit, gain: hit.gain * LEAN[shape][hit.beat % 2] }));
+      const steady = [...time, ...feet.filter(({ voice, beat }) => voice !== "kick" || !kicks.includes(beat))].filter(({ voice, beat }) => !(beat === 0 && leavesOneEmpty(landing) && voice === "kick"));
+      const foot = (gain: number) => gain * mix(0.65, 1.3, taste.kick);
+      const weighed = (hits: Hit[]) => hits.map((hit) => ({ ...hit, gain: hit.voice === "kick" && hit.gain > 0.18 ? foot(hit.gain) : hit.gain }));
+      bars[cell.index] = [...arriving(landing), ...weighed([...steady, ...said[at].filter(({ beat }) => beat > 0 || !leavesOneEmpty(landing))])];
+      landing = "none";
+      rest++;
+
+      const isLast = closing && closes === "form";
+      const fill = fillFor(cell, recent, random, { hands, wanted, amount: taste.fills, bpm });
+      if (fill) {
+        recent = [...recent, fill.id].slice(-4);
+        fills.push({ ...fill, from: cell.index - fill.bars.length + 1 });
+        const crashes = fill.bars.flat().some(({ voice }) => voice === "crash");
+        if (closes !== "four" && !crashes && !isLast) landing = landingAfter(hands === "brushes" ? "soft" : groove.landings, rest >= restBetweenCrashes(wanted), wanted, random);
+        if (isLoud(landing) || crashes) rest = 0;
+        fills.at(-1)!.bars.at(-1)!.push(...departing(landing, beats));
+      }
+    });
+  });
+
+  for (const { bars: played, from } of fills) {
+    if (from < 0) continue;
+    const strokes = played.flat();
+    const goesOn = (voice: Voice) => voice === "chick" || (isOneHanded(strokes) && (SWEEPS.includes(voice) || RIGHT.includes(voice)));
+    const opening = Math.min(...played[0].map(({ beat }) => beat));
+    played.forEach((hits, bar) => {
+      const start = bar ? 0 : opening;
+      const room = (STROKE * bpm) / 60;
+      const before = bars[from + bar].filter(({ voice, beat }) => goesOn(voice) || beat < (LEFT.includes(voice) ? start - room : start));
+      bars[from + bar] = [...before, ...hits];
+    });
+  }
+
+  const loudness = mix(0.74, 1.12, clamp(taste.energy + 0.25 * (arc - 0.4)));
+  const hits = cells.flatMap((cell): DrumHit[] => {
+    const random = dice(cell.index, 14);
+    return playable(bars[cell.index].map((hit) => ({ ...hit, beat: inBeat(hit.beat, swing) }))).map(({ voice, beat, gain }) => ({
+      at: Math.max(0, cell.at + (beat + lateness(voice, cell.index + beat / cell.beats, random)) * cell.unit),
+      voice,
+      gain: Math.min(1.1, gain * loudness * (0.96 + random() * 0.08)),
+    }));
+  });
+  return { hits: hits.sort((a, b) => a.at - b.at), carry: { landing, fills: recent, rest } };
+}
+

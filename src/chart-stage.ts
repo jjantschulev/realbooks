@@ -1,8 +1,10 @@
 import { account, isAdmin } from "./account";
 import { avatar } from "./avatar";
-import { GROOVES, grooveFor } from "./band/grooves";
+import { bandPanel, type BandPanel } from "./band-panel";
+import { GROOVES, grooveFor, kitFor } from "./band/grooves";
 import { createPlayer, type Session } from "./band/player";
 import { soundFiles, soundPath } from "./band/sampler";
+import { tastesOf } from "./band/taste";
 import { BOOKS } from "./books";
 import type { Song } from "./catalog";
 import { removeVariation, saveChords, saveLyrics, saveVariation, type SongChart } from "./charts";
@@ -14,7 +16,7 @@ import { setLyrics } from "./music/lyrics";
 import { intervalTo, transposeChart } from "./music/transpose";
 import { applyChanges, chordsIn, rewriteChords, toOriginalKey, toReadingKey, type Changes, type SharedVariation, type Variation } from "./music/variation";
 import { scanImage } from "./pager";
-import { bandPanel, keyPanel, layersPanel, minorOf, prettyKey } from "./panels";
+import { keyPanel, layersPanel, minorOf, prettyKey } from "./panels";
 import { menuItem } from "./popover";
 import { createSaver } from "./saver";
 import { bandSettings, layers, practice, practiceOf, setPractice, SHEET_MODES, sheetDisplay, type SheetMode } from "./settings";
@@ -32,7 +34,9 @@ const FULL_VOLUME = 0.8;
 
 const grooveOf = (song: Song) => GROOVES.find(({ id }) => id === practiceOf(song.slug).groove) ?? grooveFor(song.style.id);
 
-export const soundsOf = (song: Song) => soundFiles(grooveOf(song), bandSettings.get().sound).map(soundPath);
+const kitOf = (song: Song) => kitFor(grooveOf(song), bandSettings.get().kit);
+
+export const soundsOf = (song: Song) => soundFiles(kitOf(song), bandSettings.get().sound).map(soundPath);
 
 export const chartStage = (song: Song, file: SongChart, startVariation: string | undefined, host: { element: HTMLElement; footer: HTMLElement }): MakeStage => ({ refresh, popovers, moved }) => {
   let original = file.chart;
@@ -70,8 +74,9 @@ export const chartStage = (song: Song, file: SongChart, startVariation: string |
     setPractice(song.slug, Object.fromEntries(Object.entries(change).map(([field, value]) => [field, value === printed[field as keyof typeof printed] ? undefined : value])));
 
   function session(): Session {
-    const { sound, bassOn, drumsOn, bass, drums, adventure, choruses } = bandSettings.get();
-    return { chart, groove: groove(), tempo: tempo(), adventure, choruses: choruses || Infinity, bass: sound, volumes: { bass: bassOn ? bass / FULL_VOLUME : 0, drums: drumsOn ? drums / FULL_VOLUME : 0 } };
+    const { sound, bassOn, drumsOn, bass, drums, bassTouch, drumsTouch, swing, choruses } = bandSettings.get();
+    const tastes = tastesOf({ bass: bassTouch, drums: drumsTouch });
+    return { chart, groove: groove(), kit: kitOf(song), tempo: tempo(), swing, tastes, choruses: choruses || Infinity, bass: sound, volumes: { bass: bassOn ? bass / FULL_VOLUME : 0, drums: drumsOn ? drums / FULL_VOLUME : 0 } };
   }
 
   function compose() {
@@ -148,14 +153,19 @@ export const chartStage = (song: Song, file: SongChart, startVariation: string |
   const keys = h("button", { className: "key", ariaLabel: "Key" });
   const show = h("button", { className: "layers", ariaLabel: "Show" }, icon("layers"));
   const pencil = h("button", { className: "pencil", ariaLabel: "Edit chords" }, icon("edit"));
-  const bandMenu = h("div", { className: "menu up left panel" });
+  const bandMenu = h("div", { className: "menu up left panel band-panel" });
+  let bandWindow: BandPanel | undefined;
+  popovers.ignore(play);
   const keyMenu = h("div", { className: "menu up panel" });
   const showMenu = h("div", { className: "menu up panel" });
   const pencilMenu = h("div", { className: "menu up" },
     menuItem({ label: "Edit Clean Chart", leading: icon("chart"), select: () => edit(originalDraft()) }),
     menuItem({ label: "New Variation", leading: icon("plus"), select: create }),
   );
-  popovers.attach(band, bandMenu, () => bandMenu.replaceChildren(...bandPanel({ now: { tempo: tempo(), groove: groove().id }, original: printed, change: practise })));
+  popovers.attach(band, bandMenu, () => {
+    bandWindow = bandPanel({ now: () => ({ tempo: tempo(), groove: groove().id }), original: printed, change: practise, renew: player.renew });
+    bandMenu.replaceChildren(...bandWindow.elements);
+  });
   popovers.attach(keys, keyMenu, () => keyMenu.replaceChildren(keyPanel(original.key, key(), (value) => {
     popovers.close();
     practise({ key: value });
@@ -341,10 +351,14 @@ export const chartStage = (song: Song, file: SongChart, startVariation: string |
   const unsubscribe = [
     sheetDisplay.subscribe(draw),
     layers.subscribe(() => (draw(), label())),
-    bandSettings.subscribe(() => void player.change(session()).catch(soundsFailed)),
+    bandSettings.subscribe(() => {
+      bandWindow?.show();
+      void player.change(session()).catch(soundsFailed);
+    }),
     practice.subscribe(() => {
       if (key() === chart.key) void player.change(session()).catch(soundsFailed);
       else compose();
+      bandWindow?.show();
       label();
     }),
   ];

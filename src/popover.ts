@@ -8,6 +8,7 @@ export function menuItem({ label, note, leading, checked, select }: MenuItem) {
 
 export function createPopovers() {
   const pairs: { button: HTMLElement; panel: HTMLElement }[] = [];
+  const quiet: HTMLElement[] = [];
   const openPair = () => pairs.find(({ panel }) => panel.isConnected && !panel.hidden);
   const close = () => pairs.forEach(({ button, panel }) => {
     panel.hidden = true;
@@ -28,11 +29,12 @@ export function createPopovers() {
       });
     },
     close,
+    ignore: (element: HTMLElement) => void quiet.push(element),
     guard(root: HTMLElement) {
       root.addEventListener("click", (event) => {
         const open = openPair();
         const target = event.target as Element;
-        if (!open || open.panel.contains(target) || pairs.some(({ button }) => button.contains(target))) return;
+        if (!open || open.panel.contains(target) || [...pairs.map(({ button }) => button), ...quiet].some((element) => element.contains(target))) return;
         event.stopPropagation();
         close();
       }, true);

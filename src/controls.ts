@@ -2,6 +2,8 @@ import { h, icon } from "./dom";
 
 export const row = (label: string, ...controls: (Node | null)[]) => h("div", { className: "row-control" }, h("span", { className: "label" }, label), ...controls);
 
+export const part = (...controls: Node[]) => h("div", { className: "row-control part" }, ...controls);
+
 export function toggle(label: string, on: boolean, change: (on: boolean) => void) {
   const button = h("button", { className: "toggle", role: "switch", ariaLabel: label, ariaChecked: String(on) });
   button.onclick = () => {

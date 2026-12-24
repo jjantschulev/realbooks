@@ -1,37 +1,34 @@
 import { midiOf, parsePitch } from "../music/pitch.ts";
+import type { Part } from "./taste.ts";
 import type { BassNote } from "./bass.ts";
-import { voicesOf, type DrumHit, type Voice } from "./drums.ts";
-import type { Groove } from "./grooves.ts";
+import type { DrumHit } from "./drums.ts";
+import type { Kit } from "./kits.ts";
 import measured from "./loudness.json" with { type: "json" };
+import type { Voice } from "./phrases.ts";
 
 export const BASSES = { acoustic: "Acoustic", electric: "Electric" } as const;
 export type BassSound = keyof typeof BASSES;
-export type Part = "bass" | "drums";
 
 const LOUDNESS: Record<string, number> = measured;
-const VELOCITY = "(soft|medium|loud)(-\\d)?$";
-type Drum = { files: string; level: number; swell?: number; mutes?: Voice[] };
+type Touch = { level: number; swell?: number; mutes?: Voice[] };
 
-const DRUMS: Record<Voice, Drum> = {
-  ride: { files: `^kit/ride-${VELOCITY}`, level: -32 },
-  bell: { files: `^kit/ride-bell-${VELOCITY}`, level: -26.5 },
-  crash: { files: `^kit/crash-${VELOCITY}`, level: -23.5 },
-  chick: { files: `^kit/hihat-pedal-${VELOCITY}`, level: -31.5, mutes: ["open"] },
-  hat: { files: `^kit/hihat-closed-${VELOCITY}`, level: -32.5, mutes: ["open"] },
-  open: { files: `^kit/hihat-open-${VELOCITY}`, level: -28.5 },
-  kick: { files: `^kit/kick-${VELOCITY}`, level: -20 },
-  snare: { files: `^kit/snare-${VELOCITY}`, level: -20.5 },
-  ghost: { files: "^kit/snare-ghost", level: -35 },
-  cross: { files: `^kit/cross-stick-${VELOCITY}`, level: -25 },
-  high: { files: `^kit/tom-high-${VELOCITY}`, level: -21.5 },
-  floor: { files: `^kit/tom-floor-${VELOCITY}`, level: -23 },
-  tap: { files: `^brushes/tap-${VELOCITY}`, level: -23.5 },
-  slap: { files: `^brushes/slap-${VELOCITY}`, level: -18 },
-  sweep: { files: "^brushes/sweep-long", level: -30, swell: 0.35 },
-  swish: { files: "^brushes/sweep-short", level: -27.5, swell: 0.16 },
-  brushride: { files: `^brushes/ride-${VELOCITY}`, level: -26.5 },
-  brushcrash: { files: `^brushes/crash-${VELOCITY}`, level: -26 },
-  brushhat: { files: `^brushes/hihat-closed-${VELOCITY}`, level: -28 },
+const TOUCH: Record<Voice, Touch> = {
+  ride: { level: -32 },
+  bell: { level: -26.5 },
+  crash: { level: -23.5 },
+  chick: { level: -31.5, mutes: ["open"] },
+  hat: { level: -32.5, mutes: ["open"] },
+  open: { level: -28.5 },
+  kick: { level: -20 },
+  snare: { level: -20.5 },
+  ghost: { level: -35 },
+  cross: { level: -25 },
+  high: { level: -21.5 },
+  floor: { level: -23 },
+  tap: { level: -23.5 },
+  slap: { level: -18 },
+  sweep: { level: -30, swell: 0.35 },
+  swish: { level: -27.5, swell: 0.16 },
 };
 const BASS_LEVEL = -21.5;
 const DRUMS_LEVEL = 3.5;
@@ -40,11 +37,12 @@ const HEADROOM = 0.72;
 const RELEASE = 0.06;
 
 const matching = (pattern: string) => Object.keys(LOUDNESS).filter((file) => new RegExp(pattern).test(file));
-const drumFiles = Object.fromEntries(Object.entries(DRUMS).map(([voice, { files }]) => [voice, matching(files)])) as Record<Voice, string[]>;
+export const drumFiles = ({ sounds }: Kit, voice: Voice) => matching(`^${sounds[voice]}(-(soft|medium|loud))?(-\\d)?$`);
 const bassFiles = (sound: BassSound) =>
   matching(`^${sound}-bass/`).map((file) => ({ file, midi: midiOf(parsePitch(file.split("/")[1].replace("-loud", "").replace("s", "#"))) }));
 
-export const soundFiles = (groove: Groove, bass: BassSound) => [...new Set([...voicesOf(groove.drums), "cross", "crash", "kick"] as Voice[])].flatMap((voice) => drumFiles[voice]).concat(bassFiles(bass).map(({ file }) => file));
+export const voicesIn = ({ sounds }: Kit) => Object.keys(sounds) as Voice[];
+export const soundFiles = (kit: Kit, bass: BassSound) => [...new Set([...voicesIn(kit).flatMap((voice) => drumFiles(kit, voice)), ...bassFiles(bass).map(({ file }) => file)])];
 export const soundPath = (file: string) => `/sounds/${file}.mp3`;
 
 const decibels = (gain: number) => 20 * Math.log10(gain);
@@ -110,10 +108,10 @@ export function createSampler(context: BaseAudioContext) {
 
   return {
     load,
-    drum({ voice, gain }: DrumHit, time: number) {
-      const { level, swell = 0, mutes = [] } = DRUMS[voice];
+    drum({ voice, gain }: DrumHit, kit: Kit, time: number) {
+      const { level, swell = 0, mutes = [] } = TOUCH[voice];
       const target = level + DRUMS_LEVEL + decibels(gain);
-      const files = drumFiles[voice].filter((file) => ready.has(file));
+      const files = drumFiles(kit, voice).filter((file) => ready.has(file));
       if (!files.length) return;
       const closest = Math.min(...files.map((file) => Math.abs(LOUDNESS[file] - target)));
       const layer = files.filter((file) => Math.abs(LOUDNESS[file] - target) <= closest + 2);

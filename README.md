@@ -36,6 +36,17 @@ A chord is a root, a set of parts and maybe a bass note. `src/music/parts.ts` ho
 
 Charts and lyrics are not in this repository. They live in D1, and `data/charts/` is a local copy that git ignores.
 
+## The band
+
+`arrange.ts` plays one chorus at a time. The bass and the drums read the same form, so they agree on phrases, fills and the way back to the top.
+
+- **Bass:** `figures.ts` holds the rhythms of each style. `ear.ts` says how good a note sounds in its place and after the note before. `line.ts` then draws a whole line from those weights. It works with real pitches, not note names, so a leading note always resolves in its own octave.
+- **Drums:** `phrases.json` holds the phrases of each style. `time.ts` keeps time, `comping.ts` answers with a motif and leaves space, and `fills.ts` closes each part of the form. `drums.ts` keeps it playable for two hands and two feet.
+- **Taste:** a player is one point on a pad: plain to adventurous, and calm to driving. `taste.ts` turns that point into every other setting. A slider that you move yourself stays where you put it.
+- **Kits:** `kits.ts` maps the drum voices to recordings. To add a kit, add its files to `public/sounds` and one line there.
+
+The bass weights come from counts in FiloBass, 48 transcribed bass lines by Ron Carter and others (Riley and Dixon, 2023, https://zenodo.org/records/10069709, CC BY 4.0). The repository holds only those weights, not the transcriptions.
+
 ## Accounts
 
 People sign in with Whop. `worker/whop.ts` is the only file that talks to Whop.
