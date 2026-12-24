@@ -28,6 +28,7 @@ export function viewer(catalog: Catalog, chart: Chart, startPage: number, { clos
   const displayMenu = menu([]);
   const menus = [booksMenu, displayMenu];
   const toggle = (target: HTMLElement) => menus.forEach((m) => (m.hidden = m === target ? !m.hidden : true));
+  const closeMenus = () => menus.forEach((m) => (m.hidden = true));
   const switcher = others.length ? h("button", { className: "switch", ariaLabel: "Other books", onclick: () => toggle(booksMenu) }, icon("books")) : null;
   display.onclick = () => toggle(displayMenu);
 
@@ -41,6 +42,7 @@ export function viewer(catalog: Catalog, chart: Chart, startPage: number, { clos
     displayMenu,
   );
   const root = h("div", { className: "viewer" }, bar, pager);
+  root.addEventListener("animationend", (event) => event.target === root && root.classList.remove("entering"));
 
   const mode = () => settings.get().mode;
   const step = () => (mode() === "spread" ? 2 : 1);
@@ -97,15 +99,22 @@ export function viewer(catalog: Catalog, chart: Chart, startPage: number, { clos
     }, 120);
   });
 
+  root.addEventListener(
+    "click",
+    (event) => {
+      if (menus.every((m) => m.hidden) || (event.target as Element).closest(".menu, .switch, .display")) return;
+      event.stopPropagation();
+      closeMenus();
+    },
+    true,
+  );
+
   pager.addEventListener("click", (event) => {
     if (zoomed() || (event.target as Element).closest("button")) return;
     const x = event.clientX / window.innerWidth;
     if (x < 0.25) advance(-1);
     else if (x > 0.75) advance(1);
-    else {
-      root.classList.toggle("chrome-hidden");
-      menus.forEach((m) => (m.hidden = true));
-    }
+    else root.classList.toggle("chrome-hidden");
   });
 
   const onKey = (event: KeyboardEvent) => {
@@ -120,7 +129,7 @@ export function viewer(catalog: Catalog, chart: Chart, startPage: number, { clos
   const unsubscribeLibrary = library.subscribe(() => show(current));
   const unsubscribeSettings = settings.subscribe(() => {
     renderDisplay();
-    displayMenu.hidden = true;
+    closeMenus();
     requestAnimationFrame(() => jump(current, "instant"));
   });
 
@@ -132,12 +141,15 @@ export function viewer(catalog: Catalog, chart: Chart, startPage: number, { clos
 
   return {
     element: root,
-    destroy() {
+    destroy(animated: boolean) {
       window.removeEventListener("keydown", onKey);
       keepPage.disconnect();
       unsubscribeLibrary();
       unsubscribeSettings();
-      root.remove();
+      if (!animated) return root.remove();
+      root.classList.remove("entering");
+      root.classList.add("leaving");
+      root.addEventListener("animationend", (event) => event.target === root && root.remove());
     },
   };
 }

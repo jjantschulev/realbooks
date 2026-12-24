@@ -90,6 +90,7 @@ export function home(catalog: Catalog, open: Open) {
     ),
     content,
   );
+  content.addEventListener("scroll", () => element.classList.toggle("scrolled", content.scrollTop > 0), { passive: true });
   return { element, random };
 }
 
