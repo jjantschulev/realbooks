@@ -69,12 +69,18 @@ export function viewer({ song, opened, makeStage, open, moved, close, shuffle }:
   if (current.footer) root.append(current.footer);
 
   const zoomed = () => (visualViewport?.scale ?? 1) > 1.01;
-  current.element.addEventListener("click", (event) => {
+  const tap = (event: MouseEvent) => {
     if (zoomed() || current.isEditing?.() || (event.target as Element).closest("button")) return;
     const x = event.clientX / window.innerWidth;
     if ((x < 0.25 && current.advance(-1)) || (x > 0.75 && current.advance(1))) return;
     root.classList.toggle("chrome-hidden");
-  });
+  };
+  current.element.addEventListener("click", tap);
+  current.element.addEventListener("click", (event) => {
+    if (!root.classList.contains("chrome-hidden")) return;
+    event.stopPropagation();
+    tap(event);
+  }, true);
 
   const onKey = (event: KeyboardEvent) => {
     if ((event.target as Element).closest?.("input, select")) return;
