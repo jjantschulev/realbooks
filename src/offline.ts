@@ -4,7 +4,7 @@ import { chartPath, hasChart } from "./charts";
 import { loadChartFonts, loadChartStage } from "./clean";
 import { library } from "./library";
 
-const CACHES = { pages: "pages-v2", shell: "shell-v1", data: "data-v1", sounds: "sounds-v1" };
+const CACHES = { pages: "pages-v2", shell: "shell-v2", data: "data-v1", sounds: "sounds-v1" };
 
 export async function registerOffline() {
   if (!("serviceWorker" in navigator)) return;

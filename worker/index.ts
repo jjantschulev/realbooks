@@ -2,6 +2,7 @@ import { deleteVariation, getChart, listCharts, putLyrics, putVariation } from "
 import { getPage } from "./pages.ts";
 
 export interface Env {
+  ASSETS: Fetcher;
   PAGES: R2Bucket;
   DB: D1Database;
   PASSWORD: string;
@@ -21,11 +22,12 @@ const ROUTES: [method: string, path: RegExp, handler: Handler][] = [
 
 export default {
   async fetch(request, env) {
-    if (!(await authorized(request, env))) return new Response("Unauthorized", { status: 401 });
     const { pathname } = new URL(request.url);
+    if (pathname.startsWith("/s/")) return env.ASSETS.fetch(new URL("/", request.url));
     for (const [method, path, handler] of ROUTES) {
       const match = method === request.method && pathname.match(path);
-      if (match) return handler(env, match.slice(1), request);
+      if (!match) continue;
+      return (await authorized(request, env)) ? handler(env, match.slice(1), request) : new Response("Unauthorized", { status: 401 });
     }
     return new Response("Not found", { status: 404 });
   },
