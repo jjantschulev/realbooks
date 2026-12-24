@@ -3,7 +3,7 @@ import { glyph, measureText, type GlyphName } from "./metrics.ts";
 export type Box = { left: number; top: number; right: number; bottom: number };
 export type Role =
   | "staff" | "ledger" | "barline" | "clef" | "signature" | "time" | "head" | "stem" | "beam" | "flag" | "accidental" | "dot" | "rest" | "tie" | "tuplet"
-  | "mark" | "chord" | "section" | "volta" | "roadmap" | "text" | "numeral" | "link" | "title";
+  | "mark" | "chord" | "section" | "volta" | "roadmap" | "text" | "numeral" | "link" | "credit";
 type Ink = { kind: "glyph"; name: GlyphName; scale: number } | { kind: "text"; text: string; size: number } | { kind: "path"; path: string };
 export type Shape = { role: Role; box: Box; x: number; y: number; ink: Ink; tone?: string };
 

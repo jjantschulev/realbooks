@@ -3,7 +3,7 @@ import type { Role, Shape } from "../src/sheet/shapes.ts";
 
 const NOTE_PARTS: Role[] = ["head", "stem", "beam", "flag", "ledger", "dot"];
 const SOLID: Role[] = ["accidental", "head", "rest", "barline", "clef", "signature", "time", "dot"];
-const APART: Role[] = ["chord", "section", "volta", "roadmap", "text", "numeral", "title", "tuplet", "mark"];
+const APART: Role[] = ["chord", "section", "volta", "roadmap", "text", "numeral", "credit", "tuplet", "mark"];
 const EVERYTHING: Role[] = [...NOTE_PARTS, ...SOLID, ...APART];
 
 const against = (role: Role): Role[] => {

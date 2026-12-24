@@ -13,7 +13,6 @@ export type Layout = { width: number; height?: number; columns?: number; lines?:
 const GUTTER = 7;
 const BREATH = 2;
 const ASIDE = 2.5;
-const HEADER_BREATH = 1.6;
 const MAX_STRETCH = 4;
 
 export type Reading = { chart: Chart; annotations: Annotations; measures: Measure[]; spacings: Spacing[]; views: View[] };
@@ -97,15 +96,12 @@ function drawLines(reading: Reading, lines: Line[], width: number): System[] {
 
 type Block = { shapes: Shape[]; skyline: Skyline; bars: { index: number; box: Box }[] };
 
-function header({ title, composer, feel }: Chart, width: number): Block {
+function header({ composer, feel }: Chart, width: number): Block {
   const fit = (text: string, size: number, room: number) => Math.min(size, (room * size) / Math.max(measureText(text, size).right, 0.01));
-  const titleSize = fit(title, 4.6, width);
-  const centre = (width - measureText(title, titleSize).right) / 2;
   const small = Math.min(fit(composer, 2, width * 0.55), fit(feel, 2, width * 0.4));
   const shapes = [
-    textShape("title", title, centre, 0, titleSize),
-    textShape("title", feel, 0, 3.4, small),
-    textShape("title", composer, width - measureText(composer, small).right, 3.4, small),
+    textShape("credit", feel, 0, 0, small),
+    textShape("credit", composer, width - measureText(composer, small).right, 0, small),
   ];
   const skyline = new Skyline(width + 2, 0, 0);
   shapes.forEach(({ box }) => skyline.add(box));
@@ -119,7 +115,7 @@ function stack(blocks: Block[], stretch: number): { shapes: Shape[]; bars: [numb
   let height = 0;
   blocks.forEach(({ skyline, ...block }, at) => {
     const top = Math.min(...block.shapes.map(({ box }) => box.top));
-    y = at === 0 ? -top : y + blocks[at - 1].skyline.drop(skyline, ASIDE) + BREATH + (at === 1 ? HEADER_BREATH : 0) + stretch;
+    y = at === 0 ? -top : y + blocks[at - 1].skyline.drop(skyline, ASIDE) + BREATH + stretch;
     shapes.push(...block.shapes.map((shape) => shift(shape, 0, y)));
     bars.push(...block.bars.map(({ index, box }): [number, Box] => [index, { ...box, top: box.top + y, bottom: box.bottom + y }]));
     height = Math.max(height, ...block.shapes.map(({ box }) => box.bottom + y));
