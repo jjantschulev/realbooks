@@ -6,7 +6,7 @@ import { ROLES } from "./music/analyse";
 import { hasAlternates, type Chart } from "./music/chart";
 import { MAJOR_KEYS, relativeMinor } from "./music/key";
 import { TONES } from "./music/tones";
-import { bandSettings, sheetSettings } from "./settings";
+import { bandSettings, layers, type Layers } from "./settings";
 
 export const prettyKey = (key: string) => key.replace("b", "♭").replace("#", "♯");
 export const minorOf = (key: string) => `${prettyKey(relativeMinor(key))}-`;
@@ -19,9 +19,9 @@ export function keyPanel(original: string, current: string, choose: (key: string
 
 const legend = (names: Record<string, string>) => h("div", { className: "legend" }, ...Object.entries(names).map(([tone, name]) => h("span", { className: `tone-${tone}` }, name)));
 
-export function layersPanel(chart: Chart, words: { exist: boolean; edit: () => void }) {
-  const { functions, tones, alternates, lyrics } = sheetSettings.get();
-  const set = (change: Partial<Record<"functions" | "tones" | "alternates" | "lyrics", boolean>>) => sheetSettings.update((state) => ({ ...state, ...change }));
+export function layersPanel(chart: Chart, words: { exist: boolean; edit?: () => void }) {
+  const { functions, tones, alternates, lyrics } = layers.get();
+  const set = (change: Partial<Layers>) => layers.update((state) => ({ ...state, ...change }));
   return [
     row("Chord functions", toggle("Chord functions", functions, (on) => set({ functions: on }))),
     legend(ROLES),
@@ -29,27 +29,28 @@ export function layersPanel(chart: Chart, words: { exist: boolean; edit: () => v
     legend(TONES),
     ...(hasAlternates(chart) ? [row("Alternate chords", toggle("Alternate chords", alternates, (on) => set({ alternates: on })))] : []),
     ...(chart.alternatesNote ? [h("p", { className: "hint" }, chart.alternatesNote)] : []),
-    row("Lyrics",
-      h("button", { className: "text", textContent: words.exist ? "Edit" : "Add", ariaLabel: "Edit lyrics", onclick: words.edit }),
+    ...(words.exist || words.edit ? [row("Lyrics",
+      words.edit ? h("button", { className: "text", textContent: words.exist ? "Edit" : "Add", ariaLabel: "Edit lyrics", onclick: words.edit }) : null,
       toggle("Lyrics", lyrics, (on) => {
         set({ lyrics: on });
-        if (on && !words.exist) words.edit();
+        if (on && !words.exist) words.edit?.();
       }),
-    ),
+    )] : []),
   ];
 }
 
 const CHORUSES = [1, 2, 3, 5, 0].map((value) => ({ name: value ? String(value) : "∞", value }));
 
-type Tune = { tempo: number; groove: string; setTempo: (tempo: number) => void; setGroove: (groove: string) => void };
+type Feel = { tempo: number; groove: string };
+type Tune = { now: Feel; original: Feel; change: (feel: Partial<Feel>) => void };
 
-export function bandPanel({ tempo, groove, setTempo, setGroove }: Tune) {
+export function bandPanel({ now, original, change }: Tune) {
   const state = bandSettings.get();
   const set = (change: Partial<typeof state>) => bandSettings.update((before) => ({ ...before, ...change }));
   const volume = (part: "bass" | "drums", label: string) => slider({ label: `${label} volume`, min: 0, max: 1, step: 0.05, value: state[part], change: (value) => set({ [part]: value }) });
   return [
-    row("Tempo", ...stepper({ label: "Tempo", min: 40, max: 320, step: 4, value: tempo, change: setTempo })),
-    row("Style", choice("Style", GROOVES.map(({ id, name }) => ({ name, value: id })), groove, setGroove)),
+    row("Tempo", ...stepper({ label: "Tempo", min: 40, max: 320, step: 4, value: now.tempo, original: original.tempo, change: (tempo) => change({ tempo }) })),
+    row("Style", ...choice("Style", GROOVES.map(({ id, name }) => ({ name, value: id })), now.groove, original.groove, (groove) => change({ groove }))),
     row("Bass", volume("bass", "Bass"), toggle("Bass", state.bassOn, (bassOn) => set({ bassOn }))),
     row("Bass sound", segments("Bass sound", Object.entries(BASSES).map(([value, name]) => ({ name, value: value as keyof typeof BASSES })), state.sound, (sound) => set({ sound }))),
     row("Drums", volume("drums", "Drums"), toggle("Drums", state.drumsOn, (drumsOn) => set({ drumsOn }))),

@@ -7,10 +7,17 @@
     "directory": "dist",
     "binding": "ASSETS",
     "not_found_handling": "none",
-    "run_worker_first": ["/pages/*", "/api/*", "/auth"]
+    "run_worker_first": ["/pages/*", "/api/*", "/auth/*"]
   },
   "r2_buckets": [{ "binding": "PAGES", "bucket_name": "realbooks" }],
   "d1_databases": [{ "binding": "DB", "database_name": "realbooks", "database_id": "27645dfb-f471-4e87-8bfa-d53478586af5", "migrations_dir": "migrations" }],
+  "vars": {
+    "WHOP_API": "https://api.whop.com",
+    "WHOP_APP": "app_5FiSa9MX8XV5na",
+    "WHOP_BUSINESS": "biz_RsVTkrVZ5kW6hg",
+    "WHOP_PRODUCT": "prod_0XE4G7ZXwYVMQ",
+    "WHOP_PLAN": "plan_9PA8Ohc37RJzc"
+  },
   "routes": [{ "pattern": "realbooks.ausjan.com", "custom_domain": true }],
   "observability": { "enabled": true }
 }

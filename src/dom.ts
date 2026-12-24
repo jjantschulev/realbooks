@@ -42,5 +42,7 @@ const ICONS = {
   plus: svg('<path d="M12 5v14M5 12h14"/>'),
   minus: svg('<path d="M5 12h14"/>'),
   next: svg('<path d="M9 5l7 7-7 7"/>'),
+  people: svg('<circle cx="9" cy="8.5" r="3.2"/><path d="M3 19c.6-3.3 3-5 6-5s5.4 1.7 6 5"/><path d="M15.5 5.6a3.2 3.2 0 0 1 0 5.8M18 14.6c1.7.8 2.7 2.3 3 4.4"/>'),
+  leave: svg('<path d="M14 4H6v16h8M11 12h10M17.5 8.5L21 12l-3.5 3.5"/>'),
   retry: svg('<path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/>'),
 };

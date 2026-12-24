@@ -14,7 +14,7 @@ export function createPopovers() {
     button.classList.remove("open");
   });
   return {
-    attach(button: HTMLElement, panel: HTMLElement, onOpen?: () => void) {
+    attach(button: HTMLElement, panel: HTMLElement, onOpen?: () => unknown) {
       panel.hidden = true;
       pairs.push({ button, panel });
       button.setAttribute("aria-haspopup", "true");
@@ -22,7 +22,7 @@ export function createPopovers() {
         const opens = panel.hidden;
         close();
         if (!opens) return;
-        onOpen?.();
+        if (onOpen?.() === false) return;
         panel.hidden = false;
         button.classList.add("open");
       });

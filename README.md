@@ -13,8 +13,8 @@ Each module only knows the ones above it.
 | `src/music` | The chart format, chords, keys, transposition, harmonic analysis, reharmonisation ideas, words under notes | `chart.ts` |
 | `src/sheet` | Turns a chart into an SVG page and keeps every symbol apart | `engrave.ts`, `fit.ts` |
 | `src/band` | Turns a chart into a bass line and drums, and plays them | `arrange.ts`, `player.ts` |
-| `src/*.ts` | The app: home, viewer, chart screen, editor, offline storage | `main.ts` |
-| `worker` | Password, `/pages/…` from R2, `/api/charts/…` from D1 | `index.ts` |
+| `src/*.ts` | The app: home, viewer, chart screen, editor, account, offline storage | `main.ts` |
+| `worker` | Sign-in with Whop, sync, `/pages/…` from R2, `/api/charts/…` from D1 | `index.ts` |
 | `transcribe` | How to turn a scan into a chart, and the tools that check it | `BRIEF.md` |
 
 `data/master-index.csv` lists every song, book and page. `data/songs.csv` holds the style and the rank of each song.
@@ -34,6 +34,16 @@ Each module only knows the ones above it.
 
 Charts and lyrics are not in this repository. They live in D1, and `data/charts/` is a local copy that git ignores.
 
+## Accounts
+
+People sign in with Whop. `worker/whop.ts` is the only file that talks to Whop.
+
+- **Access:** a member of the Whop product can open the app. Other people join the waitlist of its plan and wait. The Worker asks Whop again every 10 minutes, with the refresh token that it stores for each session.
+- **Rights:** everyone sees every variation, and only its author can change it. An admin of the Whop business can also correct the original chords and lyrics in the app.
+- **Saved things:** `src/saved.ts` keeps favourites, places, practice settings, layers and band settings. The device copy is a cache. `src/sync.ts` sends changes to the account, and the last change wins. Only the page layout stays on the device, because it depends on the screen.
+
+To add something new to the account, use `savedGroup` for a set of settings or `savedFolder` for one value for each song.
+
 ## Lyrics
 
 The app stores the words of a song as plain text, one phrase on each line. `lyrics.ts` puts one syllable under each note. In the text, `-` splits a word and `_` holds a word for one more note.
@@ -42,14 +52,14 @@ The app stores the words of a song as plain text, one phrase on each line. `lyri
 
 ```sh
 npm install
-npm test                                     # music, analysis, band, and overlap checks in every key
+npm test                                     # accounts, music, band, and overlap checks in every key
 npm run dev                                  # app only, no pages and no charts
 npm run preview                              # app and Worker, local R2 and D1
+node test/fake-whop.ts 8799                  # a Whop with test people; set WHOP_API="http://127.0.0.1:8799" in .dev.vars
 npm run deploy                               # build and publish
 npm run migrate                              # update the D1 tables
 npm run charts -- pull --remote              # copy the charts from D1 to data/charts
-npm run charts -- push --remote              # check the charts and send them to D1
-npx wrangler secret put PASSWORD             # change the password
+npm run charts -- push --remote              # check the charts and send them to D1; pull first if someone changed one in the app
 npm run convert-pages -- <jpeg-dir> <png-dir>  # scans to 4-level grey PNG
 npm run upload-pages -- <png-dir>            # PNG pages to R2
 ```
