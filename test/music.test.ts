@@ -26,11 +26,11 @@ test("keys", () => {
 
 test("chord symbols", () => {
   const tones = (symbol: string) => [parseChord(symbol)!.core, parseChord(symbol)!.written];
-  assert.deepEqual(tones("C7sus4"), [[0, 7, 10, 5], []]);
+  assert.deepEqual(tones("C7sus4"), [[0, 5, 7, 10], []]);
   assert.deepEqual(tones("F#m7b5"), [[0, 3, 6, 10], []]);
   assert.deepEqual(tones("Ab7b9#11"), [[0, 4, 7, 10], [1, 6]]);
-  assert.deepEqual(tones("Csus4"), [[0, 7, 5], []]);
-  assert.deepEqual(tones("C7#5#9"), [[0, 4, 10, 8], [3]]);
+  assert.deepEqual(tones("Csus4"), [[0, 5, 7], []]);
+  assert.deepEqual(tones("C7#5#9"), [[0, 4, 8, 10], [3]]);
   assert.deepEqual(tones("Cmaj7#11"), [[0, 4, 7, 11], [6]]);
   assert.deepEqual(tones("Cm7add11"), [[0, 3, 7, 10], [5]]);
   assert.equal(parseChord("N.C."), null);

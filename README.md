@@ -32,6 +32,8 @@ Each module only knows the ones above it.
 
 `transcribe/BRIEF.md` describes every field. A variation stores only the bars whose chords changed, always in the original key.
 
+A chord is a root, a set of parts and maybe a bass note. `src/music/parts.ts` holds the parts and writes the one symbol for each set, so `C7b9#5` always shows as `C7#5b9`.
+
 Charts and lyrics are not in this repository. They live in D1, and `data/charts/` is a local copy that git ignores.
 
 ## Accounts

@@ -1,14 +1,15 @@
 import { h, icon } from "./dom";
 import { barTicks, meters, type Chart, type ChordEvent } from "./music/chart";
-import { NO_CHORD, parseChord } from "./music/chord";
+import { NO_CHORD, parseChord, writeChord } from "./music/chord";
 import { TICKS } from "./music/duration";
+import { canAdd, GROUPS, isAltered, readParts, toggle, toggleAltered, type Part } from "./music/parts";
 import { nameOf, parsePitch, pitchClass } from "./music/pitch";
 import { ideasFor, replaceChord } from "./music/reharm";
 import { chordsIn, NAME_LIMIT } from "./music/variation";
-import { chordLabel } from "./sheet/chordtext";
+import { chordLabel, pretty } from "./sheet/chordtext";
 
 const ROOTS = ["C", "Db", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"];
-const KINDS = ["maj7", "m7", "7", "m7b5", "dim7", "6", "m6", "mMaj7", "9sus4", "7b9", "7#9", "7#11", "7#5", "7alt", "maj7#11", "m9", "9", "13", "", "m"];
+const TONES = [GROUPS.slice(0, 3), GROUPS.slice(3)];
 
 type Actions = {
   change: (bar: number, chords: ChordEvent[]) => void;
@@ -54,7 +55,7 @@ export function editor(heading: HTMLElement[], { change, reset, select, done }: 
       change(bar, next);
       select(bar, focus);
     };
-    const swap = (symbol: string) => put(replaceChord(chords, index, [{ beat: chosen.beat, symbol }]));
+    const swap = (symbol: string) => symbol !== chosen.symbol && put(replaceChord(chords, index, [{ beat: chosen.beat, symbol }]));
 
     const open = (at: number) => chart.bars[at] && !chart.bars[at].pickup;
     position.textContent = `Bar ${bar + 1 - chart.bars.filter(({ pickup }, at) => pickup && at < bar).length}`;
@@ -82,22 +83,28 @@ export function editor(heading: HTMLElement[], { change, reset, select, done }: 
     ));
 
     const root = chord ? nameOf(chord.root) : "C";
-    const body = chord?.body ?? "maj7";
+    const parts = chord?.parts ?? readParts("maj7");
     const bass = chord?.bass && nameOf(chord.bass);
-    const same = (one: string | undefined, two: string) => one !== undefined && pitchClass(parsePitch(one)) === pitchClass(parsePitch(two));
-    const key = (label: string, on: boolean, press: () => void) => h("button", { className: on ? "on" : "", textContent: label, onclick: press });
-    const write = (parts: { root?: string; body?: string; bass?: string }) => {
-      const next = { root, body, bass, ...parts };
-      swap(`${next.root}${next.body}${next.bass && !same(next.bass, next.root) ? `/${next.bass}` : ""}`);
+    const target = onBass ? bass : chord && root;
+    const isTarget = (name: string) => !!target && pitchClass(parsePitch(target)) === pitchClass(parsePitch(name));
+    const key = (label: string, on: boolean, press: () => void, disabled = false) => h("button", { className: on ? "on" : "", ariaPressed: String(on), textContent: label, disabled, onclick: press });
+    const write = (next: { root?: string; parts?: Part[]; bass?: string }) => {
+      const { root: one, parts: two, bass: three } = { root, parts, bass, ...next };
+      swap(writeChord(one, two, three));
     };
+    const aim = (bassNow: boolean) => {
+      onBass = bassNow;
+      show({ chart, bar, index, isChanged });
+    };
+    const tone = (part: Part) => key(pretty(part), !!chord && parts.includes(part), () => write({ parts: toggle(parts, part) }), !canAdd(parts, part));
+    const altered = h("div", { className: "group" }, key("alt", isAltered(parts), () => write({ parts: toggleAltered(parts) })));
     pad.replaceChildren(
-      h("div", { className: "roots" },
-        ...ROOTS.map((each) => key(chordLabel(each), same(onBass ? (bass ?? root) : root, each), () => write(onBass ? { bass: each } : { root: each }))),
-        key("/ Bass", onBass, () => ((onBass = !onBass), show({ chart, bar, index, isChanged }))),
+      h("div", { className: "keys-row" },
+        h("div", { className: "group" }, key("Root", !onBass, () => aim(false)), key("Bass", onBass, () => aim(true))),
+        h("div", { className: "group roots" }, ...ROOTS.map((name) => key(chordLabel(name), isTarget(name), () => write(onBass ? { bass: isTarget(name) ? undefined : name } : { root: name })))),
       ),
-      h("div", { className: "kinds" }, ...[...new Set([...KINDS, body])].map((each) => key(chordLabel(`C${each}`).slice(1) || "major", each === body, () => write({ body: each })))),
+      ...TONES.map((groups, row) => h("div", { className: "tones" }, ...groups.map((group) => h("div", { className: "group" }, ...group.map(tone))), ...(row ? [altered] : []))),
     );
-    pad.querySelectorAll(".on").forEach((button) => button.scrollIntoView({ block: "nearest", inline: "center" }));
   }
 
   return { element, show };

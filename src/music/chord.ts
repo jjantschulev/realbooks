@@ -1,10 +1,12 @@
-import { nameOf, parsePitch, simplify, transposePitch, type Interval, type Pitch } from "./pitch.ts";
+import { isCore, readParts, SEMITONES, writeParts, type Part } from "./parts.ts";
+import { nameOf, parsePitch, pitchClass, simplify, transposePitch, type Interval, type Pitch } from "./pitch.ts";
 
 export type Family = "major" | "minor" | "dominant" | "half-diminished" | "diminished";
 
 export type Chord = {
   root: Pitch;
   bass?: Pitch;
+  parts: Part[];
   body: string;
   family: Family;
   core: number[];
@@ -13,74 +15,48 @@ export type Chord = {
   sus: boolean;
 };
 
-const BASES: [RegExp, Family, number[], number[]][] = [
-  [/^mMaj7/, "minor", [0, 3, 7, 11], []],
-  [/^mMaj9/, "minor", [0, 3, 7, 11], [2]],
-  [/^maj7/, "major", [0, 4, 7, 11], []],
-  [/^maj9/, "major", [0, 4, 7, 11], [2]],
-  [/^maj13/, "major", [0, 4, 7, 11], [2, 9]],
-  [/^m69/, "minor", [0, 3, 7, 9], [2]],
-  [/^m6/, "minor", [0, 3, 7, 9], []],
-  [/^m7b5/, "half-diminished", [0, 3, 6, 10], []],
-  [/^m9b5/, "half-diminished", [0, 3, 6, 10], [2]],
-  [/^m11b5/, "half-diminished", [0, 3, 6, 10], [2, 5]],
-  [/^m7/, "minor", [0, 3, 7, 10], []],
-  [/^m9/, "minor", [0, 3, 7, 10], [2]],
-  [/^m11/, "minor", [0, 3, 7, 10], [2, 5]],
-  [/^m13/, "minor", [0, 3, 7, 10], [2, 9]],
-  [/^m/, "minor", [0, 3, 7], []],
-  [/^dimMaj7/, "diminished", [0, 3, 6, 11], []],
-  [/^dim7/, "diminished", [0, 3, 6, 9], []],
-  [/^dim/, "diminished", [0, 3, 6], []],
-  [/^aug/, "major", [0, 4, 8], []],
-  [/^69/, "major", [0, 4, 7, 9], [2]],
-  [/^6/, "major", [0, 4, 7, 9], []],
-  [/^7/, "dominant", [0, 4, 7, 10], []],
-  [/^9/, "dominant", [0, 4, 7, 10], [2]],
-  [/^11/, "dominant", [0, 4, 7, 10], [2, 5]],
-  [/^13/, "dominant", [0, 4, 7, 10], [2, 9]],
-  [/^/, "major", [0, 4, 7], []],
-];
-
-const without = (tones: number[], ...gone: number[]) => tones.filter((tone) => !gone.includes(tone));
-
-const CHANGES: [RegExp, (chord: Chord) => void][] = [
-  [/^sus2/, (c) => ((c.core = [...without(c.core, 3, 4), 2]), (c.sus = true))],
-  [/^sus4?/, (c) => ((c.core = [...without(c.core, 3, 4), 5]), (c.sus = true))],
-  [/^alt/, (c) => ((c.core = without(c.core, 7)), c.written.push(1, 3, 6, 8), (c.altered = true))],
-  [/^b5/, (c) => (c.core = [...without(c.core, 7), 6])],
-  [/^#5/, (c) => (c.core = [...without(c.core, 7), 8])],
-  [/^b9/, (c) => ((c.written = [...without(c.written, 2), 1]), (c.altered = true))],
-  [/^#9/, (c) => ((c.written = [...without(c.written, 2), 3]), (c.altered = true))],
-  [/^#11/, (c) => c.written.push(6)],
-  [/^b13/, (c) => ((c.written = [...without(c.written, 9), 8]), (c.altered = true))],
-  [/^add11/, (c) => c.written.push(5)],
-  [/^add9/, (c) => c.written.push(2)],
-  [/^add13/, (c) => c.written.push(9)],
-];
-
-const CACHE = new Map<string, Chord | null>();
-
 export const NO_CHORD = "N.C.";
+
+function familyOf(parts: Part[]): Family {
+  if (parts.includes("b3") && parts.includes("b5")) return parts.includes("b7") ? "half-diminished" : "diminished";
+  if (parts.includes("b3")) return "minor";
+  return parts.includes("b7") ? "dominant" : "major";
+}
+
+function chordOf(root: Pitch, parts: Part[], bass?: Pitch): Chord {
+  const has = (...some: Part[]) => some.some((part) => parts.includes(part));
+  return {
+    root,
+    bass,
+    parts,
+    body: writeParts(parts),
+    family: familyOf(parts),
+    core: [0, ...parts.filter(isCore).map((part) => SEMITONES[part])],
+    written: parts.filter((part) => !isCore(part)).map((part) => SEMITONES[part]),
+    altered: has("b9", "#9", "b13"),
+    sus: has("sus2", "sus4"),
+  };
+}
+
+export const writeChord = (root: string, parts: Part[], bass?: string) =>
+  root + writeParts(parts) + (bass && pitchClass(parsePitch(bass)) !== pitchClass(parsePitch(root)) ? `/${bass}` : "");
+
+const CACHE = new Map<string, Chord>();
 
 export function parseChord(symbol: string): Chord | null {
   if (symbol === NO_CHORD) return null;
   const known = CACHE.get(symbol);
-  if (known !== undefined) return known;
+  if (known) return known;
   const match = symbol.match(/^([A-G](?:bb|##|[#b])?)([^/]*)(?:\/([A-G](?:bb|##|[#b])?))?$/);
   if (!match) throw new Error(`"${symbol}" is not a chord symbol`);
   const [, root, body, bass] = match;
-  const [pattern, family, core, written] = BASES.find(([test]) => test.test(body))!;
-  const chord: Chord = { root: parsePitch(root), bass: bass ? parsePitch(bass) : undefined, body, family, core: [...core], written: [...written], altered: false, sus: false };
-  let rest = body.replace(pattern, "");
-  while (rest) {
-    const change = CHANGES.find(([test]) => test.test(rest));
-    if (!change) throw new Error(`"${symbol}" has an unknown part "${rest}"`);
-    change[1](chord);
-    rest = rest.replace(change[0], "");
+  try {
+    const chord = chordOf(parsePitch(root), readParts(body), bass ? parsePitch(bass) : undefined);
+    CACHE.set(symbol, chord);
+    return chord;
+  } catch (error) {
+    throw new Error(`"${symbol}" has an ${(error as Error).message}`);
   }
-  CACHE.set(symbol, chord);
-  return chord;
 }
 
 const AWKWARD: Record<Family, string[]> = {
