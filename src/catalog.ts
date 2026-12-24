@@ -1,10 +1,12 @@
+import type { CreatedSong } from "./api";
 import { BOOKS, type Book } from "./books";
+import { createdSongs, styleNamed } from "./charts";
 import { styleById, type Style } from "./styles";
 
 export type Scan = { song: Song; book: Book; page: number; end: number };
-export type Song = { slug: string; title: string; words: string[]; scans: Scan[]; style: Style; blues: boolean; rank: number };
+export type Song = { slug: string; title: string; words: string[]; scans: Scan[]; style: Style; blues: boolean; rank: number; created?: CreatedSong };
 export type Catalog = {
-  songs: Song[];
+  readonly songs: Song[];
   song(slug: string): Song | undefined;
   scan(bookId: string, page: number): Scan | undefined;
   scanAt(book: Book, page: number): Scan | undefined;
@@ -51,11 +53,28 @@ function buildCatalog(index: string, details: string): Catalog {
   }
   for (const song of songs.values()) song.scans.sort((a, b) => BOOKS.indexOf(a.book) - BOOKS.indexOf(b.book));
 
+  const books = [...songs.values()].sort((a, b) => a.rank - b.rank);
+  const created = createdCatalog(books.length + 1);
   return {
-    songs: [...songs.values()].sort((a, b) => a.rank - b.rank),
-    song: (slug) => songs.get(slug),
+    get songs() {
+      return [...books, ...created()];
+    },
+    song: (slug) => songs.get(slug) ?? created().find((song) => song.slug === slug),
     scan: (bookId, page) => byBook.get(bookId)?.find((scan) => scan.page === page),
     scanAt: (book, page) => byBook.get(book.id)!.findLast((scan) => scan.page <= page),
+  };
+}
+
+function createdCatalog(first: number) {
+  let known: CreatedSong[] = [];
+  let songs: Song[] = [];
+  return () => {
+    const now = createdSongs();
+    if (JSON.stringify(now) !== JSON.stringify(known)) {
+      known = now;
+      songs = now.map((created, at) => ({ slug: created.song, title: created.title, words: normalize(created.title).split(" "), scans: [], style: styleNamed(created.style), blues: false, rank: first + at, created }));
+    }
+    return songs;
   };
 }
 
@@ -114,7 +133,7 @@ export const normalize = (text: string) =>
     .replace(/[^a-z0-9]+/g, " ")
     .trim();
 
-const slugify = (text: string) => normalize(text).replace(/ /g, "-");
+export const slugify = (text: string) => normalize(text).replace(/ /g, "-");
 
 function parseCsv(text: string) {
   const rows: string[][] = [];

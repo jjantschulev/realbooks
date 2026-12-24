@@ -1,4 +1,5 @@
-import { account, isAdmin } from "./account";
+import { account } from "./account";
+import type { Person, SongFile } from "./api";
 import { avatar } from "./avatar";
 import { bandPanel, type BandPanel } from "./band-panel";
 import { GROOVES, grooveFor, kitFor } from "./band/grooves";
@@ -7,122 +8,116 @@ import { soundFiles, soundPath } from "./band/sampler";
 import { tastesOf } from "./band/taste";
 import { BOOKS } from "./books";
 import type { Song } from "./catalog";
-import { removeVariation, saveChords, saveLyrics, saveVariation, type SongChart } from "./charts";
+import { removeSong, removeVariation, saveLyrics, saveVariation, styleNamed } from "./charts";
 import { h, icon } from "./dom";
-import { editor, plainHeading, variationHeading } from "./editor";
-import { spot } from "./music/changes";
-import { hasAlternates, type Chart, type ChordEvent } from "./music/chart";
+import { saveSong } from "./drafts";
+import { chordPad } from "./editor/chord-pad";
+import { createEditor, type Editor } from "./editor/editor";
+import { formPad } from "./editor/form-pad";
+import { notePad } from "./editor/note-pad";
+import { hasAlternates, hasNotes, lands, writtenPart, type Chart } from "./music/chart";
+import { NO_CHORD } from "./music/chord";
+import { withHeldChords } from "./music/edit/chords";
+import type { Place } from "./music/edit/place";
+import { withDetails, type Details } from "./music/edit/song";
 import { setLyrics } from "./music/lyrics";
+import { spansOf } from "./music/timeline";
 import { intervalTo, transposeChart } from "./music/transpose";
-import { applyChanges, chordsIn, rewriteChords, toOriginalKey, toReadingKey, type Changes, type SharedVariation, type Variation } from "./music/variation";
+import { applyChanges, chordsIn, NAME_LIMIT, toOriginalKey, toReadingKey, type SharedVariation, type Variation } from "./music/variation";
 import { scanImage } from "./pager";
 import { keyPanel, layersPanel, minorOf, prettyKey } from "./panels";
 import { menuItem } from "./popover";
-import { createSaver } from "./saver";
+import { sendEverything } from "./sender";
 import { bandSettings, layers, practice, practiceOf, setPractice, SHEET_MODES, sheetDisplay, type SheetMode } from "./settings";
+import { sheetView } from "./sheet-view";
 import { annotate } from "./sheet/annotate";
 import { read, readChords } from "./sheet/engrave";
-import { printToFit, printToWidth, type Print } from "./sheet/fit";
-import { toSvg } from "./sheet/paint";
-import { spotsOf, type Box } from "./sheet/shapes";
+import { songForm } from "./song-form";
 import type { MakeStage } from "./stage";
 import { toast } from "./toast";
 import { wordsEditor } from "./words";
 
 const MODES: Record<SheetMode, string> = { fit: "Fit Page", fill: "Fill Width", compare: "With Scan" };
 const FULL_VOLUME = 0.8;
+const CHORD = /^\d+:\d+$/;
 
-const grooveOf = (song: Song) => GROOVES.find(({ id }) => id === practiceOf(song.slug).groove) ?? grooveFor(song.style.id);
-
-const kitOf = (song: Song) => kitFor(grooveOf(song), bandSettings.get().kit);
+const styleOf = ({ created, style }: Song, feel?: string) => (created ? styleNamed(feel ?? created.style) : style);
+const grooveOf = (song: Song, feel?: string) => GROOVES.find(({ id }) => id === practiceOf(song.slug).groove) ?? grooveFor(styleOf(song, feel).id);
+const kitOf = (song: Song, feel?: string) => kitFor(grooveOf(song, feel), bandSettings.get().kit);
 
 export const soundsOf = (song: Song) => soundFiles(kitOf(song), bandSettings.get().sound).map(soundPath);
 
-export const chartStage = (song: Song, file: SongChart, startVariation: string | undefined, host: { element: HTMLElement; footer: HTMLElement }): MakeStage => ({ refresh, popovers, moved }) => {
+function scansOf(song: Song, { source }: Chart) {
+  if (!source) return [];
+  const book = BOOKS.find(({ id }) => id === source.book)!;
+  const end = song.scans.find((scan) => scan.book === book && scan.page === source.page)?.end ?? source.page;
+  return Array.from({ length: Math.min(2, end - source.page + 1) }, (_, at) => scanImage(book, source.page + at));
+}
+
+type Host = { element: HTMLElement; footer: HTMLElement; variation?: string; startEditing: boolean };
+
+export const chartStage = (song: Song, file: SongFile, host: Host): MakeStage => ({ refresh, popovers, moved, close: leave }) => {
   let original = file.chart;
+  let changedBy: Person | null = file.editor;
   let variations = file.variations;
   let words = file.lyrics;
-  let chosen = variations.find(({ id }) => id === startVariation)?.id;
-  let editing: { element: HTMLElement; show: (bar: number, index: number) => void } | undefined;
-  let selected = { bar: file.chart.bars.findIndex(({ pickup }) => !pickup), index: 0 };
+  let chosen = variations.find(({ id }) => id === host.variation)?.id;
+  let editing: { editor: Editor; actions: HTMLElement[] } | undefined;
   let playing: number | undefined;
   let chart: Chart;
-  let print: Print;
-  let symbols: Map<string, Box>;
   let untouched: { id: string; from: string | undefined } | undefined;
 
-  const ink = h("div", { className: "ink" });
-  const playhead = h("div", { className: "playhead", hidden: true });
-  const selection = h("div", { className: "selection", hidden: true });
-  const paper = h("div", { className: "paper" }, playhead, selection, ink);
-  const pane = h("div", { className: "pane" }, paper);
-  const scans = h("div", { className: "scans" });
-  host.element.replaceChildren(pane, scans);
-
-  const { source } = file.chart;
-  const sourceBook = BOOKS.find(({ id }) => id === source.book)!;
-  const sourceEnd = song.scans.find(({ book, page }) => book === sourceBook && page === source.page)?.end ?? source.page;
-  const images = Array.from({ length: Math.min(2, sourceEnd - source.page + 1) }, (_, at) => scanImage(sourceBook, source.page + at));
-  scans.append(...images.map(({ element }) => element));
+  const view = sheetView();
+  const playhead = h("div", { className: "playhead" });
+  view.marks.append(playhead);
+  const images = scansOf(song, original);
+  host.element.replaceChildren(view.element, h("div", { className: "scans" }, ...images.map(({ element }) => element)));
 
   const variation = () => variations.find(({ id }) => id === chosen);
   const key = () => practiceOf(song.slug).key ?? original.key;
   const tempo = () => practiceOf(song.slug).tempo ?? original.tempo;
-  const groove = () => grooveOf(song);
-  const printed = { tempo: original.tempo, groove: grooveFor(song.style.id).id, key: original.key };
-  const practise = (change: Partial<typeof printed>) =>
-    setPractice(song.slug, Object.fromEntries(Object.entries(change).map(([field, value]) => [field, value === printed[field as keyof typeof printed] ? undefined : value])));
+  const groove = () => grooveOf(song, original.feel);
+  const printed = () => ({ tempo: original.tempo, groove: grooveFor(styleOf(song, original.feel).id).id, key: original.key });
+  const practise = (change: Partial<ReturnType<typeof printed>>) =>
+    setPractice(song.slug, Object.fromEntries(Object.entries(change).map(([field, value]) => [field, value === printed()[field as keyof ReturnType<typeof printed>] ? undefined : value])));
+  const mode = () => {
+    const now = sheetDisplay.get().mode;
+    return now === "compare" && !images.length ? "fit" : now;
+  };
+
+  const inReadingKey = () => transposeChart(original, key());
+  const varied = () => applyChanges(inReadingKey(), toReadingKey(variation()?.chords ?? {}, intervalTo(original.key, key())));
 
   function session(): Session {
     const { sound, bassOn, drumsOn, bass, drums, bassTouch, drumsTouch, swing, choruses } = bandSettings.get();
     const tastes = tastesOf({ bass: bassTouch, drums: drumsTouch });
-    return { chart, groove: groove(), kit: kitOf(song), tempo: tempo(), swing, tastes, choruses: choruses || Infinity, bass: sound, volumes: { bass: bassOn ? bass / FULL_VOLUME : 0, drums: drumsOn ? drums / FULL_VOLUME : 0 } };
+    return {
+      chart: writtenPart(chart), groove: groove(), kit: kitOf(song, original.feel), tempo: tempo(), swing, tastes, choruses: choruses || Infinity, bass: sound, melody: editing !== undefined,
+      volumes: { bass: bassOn ? bass / FULL_VOLUME : 0, drums: drumsOn ? drums / FULL_VOLUME : 0 },
+    };
   }
+  const retune = () => void player.change(session()).catch(soundsFailed);
 
   function compose() {
-    chart = applyChanges(transposeChart(original, key()), toReadingKey(variation()?.chords ?? {}, intervalTo(original.key, key())));
+    chart = editing ? editing.editor.chart() : varied();
     draw();
-    void player.change(session()).catch(soundsFailed);
+    retune();
   }
 
   function draw() {
-    const { mode } = sheetDisplay.get();
-    const { melody, functions, tones, alternates, lyrics } = layers.get();
-    host.element.dataset.mode = mode;
-    if (mode === "compare") images.forEach(({ load }) => load());
-    const size = { width: pane.clientWidth, height: pane.clientHeight };
-    if (!size.width || !size.height) return;
-    const marks = annotate(chart);
-    const reading = (melody ? read : readChords)(chart, { ...(tones && { notes: marks.notes }), ...(functions && { chords: marks.chords, links: marks.links }), ...(alternates && { alternates: marks.alternates }), ...(lyrics && { lyrics: setLyrics(chart, words).lyrics }) });
-    print = mode === "fill" ? printToWidth(reading, size.width) : printToFit(reading, size);
-    const { page, space, margin } = print;
-    symbols = spotsOf(page.shapes);
-    ink.innerHTML = toSvg(page, margin);
-    paper.style.width = `${(page.width + margin.x * 2) * space}px`;
-    paper.style.height = `${(page.height + margin.y * 2) * space}px`;
+    host.element.dataset.mode = mode();
+    if (mode() === "compare") images.forEach(({ load }) => load());
+    if (editing) editing.editor.draw();
+    else {
+      const { melody, functions, tones, alternates, lyrics } = layers.get();
+      const marks = annotate(chart);
+      const shown = { ...(tones && { notes: marks.notes }), ...(functions && { chords: marks.chords, links: marks.links }), ...(alternates && { alternates: marks.alternates }), ...(lyrics && { lyrics: setLyrics(chart, words).lyrics }) };
+      view.draw((melody && hasNotes(chart) ? read : readChords)(chart, shown), mode() === "fill" ? "width" : "page");
+    }
     point();
   }
 
-  const placeOver = (element: HTMLElement, box: Box | undefined, around: { x: number; y: number }) => {
-    element.hidden = !box;
-    if (!box) return;
-    const { space, margin } = print;
-    const [left, top] = [(box.left + margin.x - around.x) * space, (box.top + margin.y - around.y) * space];
-    Object.assign(element.style, { transform: `translate(${left}px, ${top}px)`, width: `${(box.right - box.left + around.x * 2) * space}px`, height: `${(box.bottom - box.top + around.y * 2) * space}px` });
-  };
-
-  function point() {
-    if (!print) return;
-    placeOver(playhead, playing === undefined ? undefined : print.page.bars.get(playing), { x: 0, y: 1 });
-    placeOver(selection, editing && (symbols.get(spot(selected.bar, selected.index)) ?? print.page.bars.get(selected.bar)), { x: 0.6, y: 0.5 });
-  }
-
-  function follow(bar: number | undefined) {
-    const box = bar === undefined ? undefined : print.page.bars.get(bar);
-    if (!box || pane.scrollHeight <= pane.clientHeight + 4) return;
-    const top = (box.top + print.margin.y) * print.space;
-    if (top - pane.scrollTop < 60 || top - pane.scrollTop > pane.clientHeight * 0.6) pane.scrollTo({ top: top - pane.clientHeight * 0.22, behavior: "smooth" });
-  }
+  const point = () => view.place(playhead, playing === undefined ? undefined : view.bar(playing), { x: 0, y: 1 });
 
   let awake: WakeLockSentinel | undefined;
   const stayAwake = async (on: boolean) => {
@@ -143,38 +138,36 @@ export const chartStage = (song: Song, file: SongChart, startVariation: string |
     bar(bar) {
       playing = bar;
       point();
-      follow(bar);
+      if (bar !== undefined) view.reveal(view.bar(bar), { from: 0.22, to: 0.6 });
     },
   });
 
   const play = h("button", { className: "play", ariaLabel: "Play" }, icon("play"));
-  play.onclick = () => (play.ariaLabel === "Stop" ? player.stop() : void player.start(session()).catch(soundsFailed));
+  play.onclick = () => (play.ariaLabel === "Stop" ? player.stop() : void player.start(session(), editing?.editor.bar()).catch(soundsFailed));
   const band = h("button", { className: "band", ariaLabel: "Band" });
   const keys = h("button", { className: "key", ariaLabel: "Key" });
   const show = h("button", { className: "layers", ariaLabel: "Show" }, icon("layers"));
-  const pencil = h("button", { className: "pencil", ariaLabel: "Edit chords" }, icon("edit"));
+  const pencil = h("button", { className: "pencil", ariaLabel: "Edit" }, icon("edit"));
   const bandMenu = h("div", { className: "menu up left panel band-panel" });
   let bandWindow: BandPanel | undefined;
   popovers.ignore(play);
   const keyMenu = h("div", { className: "menu up panel" });
   const showMenu = h("div", { className: "menu up panel" });
   const pencilMenu = h("div", { className: "menu up" },
-    menuItem({ label: "Edit Clean Chart", leading: icon("chart"), select: () => edit(originalDraft()) }),
-    menuItem({ label: "New Variation", leading: icon("plus"), select: create }),
+    menuItem({ label: song.created ? "Edit Song" : "Edit Clean Chart", leading: icon("chart"), select: () => editSong() }),
+    menuItem({ label: "New Variation", leading: icon("plus"), select: () => create() }),
   );
   popovers.attach(band, bandMenu, () => {
-    bandWindow = bandPanel({ now: () => ({ tempo: tempo(), groove: groove().id }), original: printed, change: practise, renew: player.renew });
+    bandWindow = bandPanel({ now: () => ({ tempo: tempo(), groove: groove().id }), original: printed(), change: practise, renew: player.renew });
     bandMenu.replaceChildren(...bandWindow.elements);
   });
   popovers.attach(keys, keyMenu, () => keyMenu.replaceChildren(keyPanel(original.key, key(), (value) => {
     popovers.close();
     practise({ key: value });
   })));
-  popovers.attach(show, showMenu, () => showMenu.replaceChildren(...layersPanel(chart, { exist: words.trim() !== "", ...(isAdmin() && { edit: write }) })));
-  const editable = () => (chosen ? variation()!.mine : isAdmin());
-  const editCurrent = () => (!editable() ? create() : edit(chosen ? variationDraft() : originalDraft()));
+  popovers.attach(show, showMenu, () => showMenu.replaceChildren(...layersPanel(chart, { exist: words.trim() !== "", ...(file.editable && { edit: write }) })));
   popovers.attach(pencil, pencilMenu, () => {
-    if (!chosen && isAdmin()) return true;
+    if (!chosen && file.editable) return true;
     editCurrent();
     return false;
   });
@@ -184,34 +177,27 @@ export const chartStage = (song: Song, file: SongChart, startVariation: string |
     const { melody, functions, tones, alternates, lyrics } = layers.get();
     band.replaceChildren(h("span", {}, groove().name), h("small", {}, `♩ = ${tempo()}`));
     keys.replaceChildren(h("span", {}, prettyKey(key())), h("small", {}, minorOf(key())));
-    keys.classList.toggle("on", key() !== printed.key);
-    band.classList.toggle("on", tempo() !== printed.tempo || groove().id !== printed.groove);
+    keys.classList.toggle("on", key() !== original.key);
+    band.classList.toggle("on", tempo() !== original.tempo || groove().id !== printed().groove);
     show.classList.toggle("on", !melody || functions || tones || (alternates && hasAlternates(original)) || (lyrics && words.trim() !== ""));
     refresh();
   }
 
-  const variationSaver = createSaver((sent: Variation) => saveVariation(song.slug, sent));
-  const originalSaver = createSaver((sent: Changes) => saveChords(song.slug, sent));
-  const lyricsSaver = createSaver((sent: string) => saveLyrics(song.slug, sent));
-  const save = () => void (variationSaver.flush(), originalSaver.flush(), lyricsSaver.flush());
 
   function update(change: Partial<Variation>) {
     const next = { ...variation()!, ...change };
     untouched = undefined;
     variations = variations.map((each) => (each.id === next.id ? next : each));
-    variationSaver.put(next);
+    saveVariation(song.slug, next);
   }
 
   function choose(id: string | undefined) {
-    save();
     chosen = id;
     close();
     moved({ chart: true, variation: id });
-    compose();
-    label();
   }
 
-  function create() {
+  function create(at?: Place) {
     const names = new Set(variations.map(({ name }) => name));
     let number = 1;
     while (names.has(`Variation ${number}`)) number++;
@@ -221,69 +207,83 @@ export const chartStage = (song: Song, file: SongChart, startVariation: string |
     variations = [...variations, made];
     choose(made.id);
     untouched = { id: made.id, from };
-    edit(variationDraft());
+    editVariation(at);
   }
 
-  type Draft = { heading: HTMLElement[]; put: (bar: number, chords: ChordEvent[]) => void; reset: (bar: number) => void; isChanged: (bar: number) => boolean };
-
-  const variationDraft = (): Draft => ({
-    heading: variationHeading(variation()!.name, {
-      rename(name) {
-        update({ name });
-        refresh();
-      },
-      remove() {
-        const gone = variation()!;
-        if (!confirm(`Delete “${gone.name}”?`)) return;
-        variationSaver.drop();
-        variations = variations.filter(({ id }) => id !== gone.id);
-        choose(undefined);
-        removeVariation(song.slug, gone.id).catch(() => toast("The variation is not deleted. Check your connection."));
-      },
-    }),
-    put: (bar, chords) => update({ chords: { ...variation()!.chords, [bar]: chords } }),
-    reset(bar) {
-      const { [bar]: _, ...others } = variation()!.chords;
-      update({ chords: others });
-    },
-    isChanged: (bar) => variation()!.chords[bar] !== undefined,
-  });
-
-  function originalDraft(): Draft {
-    const before = original;
-    let fixes: Changes = {};
-    const put = (bar: number, chords: ChordEvent[]) => {
-      fixes = { ...fixes, [bar]: chords };
-      original = rewriteChords(before, fixes);
-      originalSaver.put(fixes);
-    };
-    return {
-      heading: plainHeading("Clean Chart"),
-      put,
-      reset: (bar) => put(bar, before.bars[bar].chords ?? []),
-      isChanged: (bar) => JSON.stringify(original.bars[bar].chords) !== JSON.stringify(before.bars[bar].chords),
-    };
+  function editCurrent(at?: Place) {
+    if (chosen ? !variation()!.mine : !file.editable) create(at);
+    else if (chosen) editVariation(at);
+    else editSong(at);
   }
 
-  function edit(draft: Draft) {
+  function edit(options: Omit<Parameters<typeof createEditor>[0], "view" | "changed">, changed: (chart: Chart) => void, actions: HTMLElement[]) {
     popovers.close();
-    const pad = editor(draft.heading, {
-      change(bar: number, chords: ChordEvent[]) {
-        draft.put(bar, toOriginalKey({ [bar]: chords }, intervalTo(key(), original.key))[bar]);
-        compose();
-      },
-      reset(bar) {
-        draft.reset(bar);
-        compose();
-        select(bar, 0);
-      },
-      select,
-      done: finish,
-    });
-    editing = { element: pad.element, show: (bar, index) => pad.show({ chart, bar, index, isChanged: draft.isChanged(bar) }) };
-    host.footer.replaceChildren(editing.element);
+    player.stop();
+    editing?.editor.destroy();
+    const change = (next: Chart) => {
+      chart = next;
+      changed(next);
+      retune();
+    };
+    editing = { actions: [...actions, h("button", { className: "done", textContent: "Done", onclick: finish })], editor: createEditor({ ...options, view, changed: change }) };
+    chart = options.chart;
     host.element.classList.add("editing");
-    select(selected.bar, 0);
+    host.footer.replaceChildren(editing.editor.element);
+    draw();
+    label();
+  }
+
+  function editVariation(at?: Place) {
+    const base = withHeldChords(inReadingKey(), () => true);
+    const [toward, home] = [intervalTo(original.key, key()), intervalTo(key(), original.key)];
+    const name = h("input", { className: "name", value: variation()!.name, maxLength: NAME_LIMIT, ariaLabel: "Variation name", oninput() {
+      if (!name.value.trim()) return;
+      update({ name: name.value });
+      refresh();
+    } });
+    const trash = h("button", { className: "danger", ariaLabel: "Delete variation", onclick() {
+      const gone = variation()!;
+      if (!confirm(`Delete “${gone.name}”?`)) return;
+      variations = variations.filter(({ id }) => id !== gone.id);
+      choose(undefined);
+      removeVariation(song.slug, gone.id);
+    } }, icon("trash"));
+    const start = applyChanges(base, toReadingKey(variation()!.chords, toward));
+    edit({ chart: start, at, lead: [play, name], tabs: [{ name: "Chords", pad: chordPad({ original: base }) }] }, (next) => {
+      const chords = next.bars.flatMap((_, bar) => {
+        const [now, before] = [chordsIn(next, bar), chordsIn(base, bar)];
+        return JSON.stringify(now) === JSON.stringify(before) ? [] : [[bar, now.length ? now : [{ beat: 1, symbol: NO_CHORD }]] as const];
+      });
+      update({ chords: toOriginalKey(Object.fromEntries(chords), home) });
+    }, [trash]);
+  }
+
+  function editSong(at?: Place) {
+    const { name, picture } = account()!;
+    const put = (next: Chart) => {
+      original = next;
+      changedBy = { name, picture };
+      saveSong(song.created ? next : withHeldChords(next, (_, index) => lands(next.bars, index), NO_CHORD));
+    };
+    const info = h("button", { ariaLabel: "Song details", onclick: () => details() }, icon("info"));
+    const tabs = [{ name: "Chords", pad: chordPad() }, { name: "Melody", pad: notePad }, { name: "Form", pad: formPad }];
+    edit({ chart: original, at, lead: [play], tabs }, (next) => {
+      put(next);
+      refresh();
+    }, [info]);
+  }
+
+  function details() {
+    const { title, composer, key: signature, time, feel, tempo: speed } = original;
+    songForm({
+      name: "Song Details", action: "Save", isOwn: song.created !== undefined,
+      details: { title, composer, key: signature, time, feel, tempo: speed },
+      submit(next: Details) {
+        editing!.editor.replace(withDetails(original, next));
+        label();
+      },
+      ...(song.created && { remove: () => void removeSong(song.slug).then(leave, () => toast("The song is not deleted. Check your connection.")) }),
+    });
   }
 
   function write() {
@@ -294,7 +294,7 @@ export const chartStage = (song: Song, file: SongChart, startVariation: string |
       text: words,
       change(text) {
         words = text;
-        lyricsSaver.put(text);
+        saveLyrics(song.slug, text);
         draw();
         report();
       },
@@ -307,44 +307,32 @@ export const chartStage = (song: Song, file: SongChart, startVariation: string |
 
   function finish() {
     const unused = untouched;
-    close();
     if (unused) choose(unused.from);
+    else close();
   }
 
   function close() {
     variations = variations.filter(({ id }) => id !== untouched?.id);
     untouched = undefined;
+    if (editing) {
+      player.stop();
+      editing.editor.destroy();
+    }
     editing = undefined;
     host.element.classList.remove("editing");
     host.footer.replaceChildren(...tools);
-    point();
+    compose();
     label();
-    save();
+    void sendEverything();
   }
 
-  function select(bar: number, index: number) {
-    selected = { bar, index };
-    editing?.show(bar, index);
-    point();
-  }
-
-  const within = ({ left, right, top, bottom }: Box, [x, y]: number[], room: number) => x > left - room && x < right + room && y > top - room && y < bottom + room;
-
-  pane.addEventListener("click", (event) => {
-    const { left, top } = paper.getBoundingClientRect();
-    const { space, margin, page } = print;
-    const point = [(event.clientX - left) / space - margin.x, (event.clientY - top) / space - margin.y];
-    const symbol = [...symbols].find(([, box]) => within(box, point, 0.8))?.[0];
-    if (symbol) {
-      const [bar, index] = symbol.split(":").map(Number);
-      if (!editing) editCurrent();
-      return select(bar, index);
-    }
-    if (!editing) return;
-    const bar = [...page.bars].find(([at, box]) => !chart.bars[at].pickup && within({ ...box, top: box.top - 4 }, point, 1))?.[0];
-    if (bar === undefined) return;
-    const passed = chordsIn(chart, bar).findLastIndex((_, index) => (symbols.get(spot(bar, index))?.left ?? Infinity) <= point[0]);
-    select(bar, Math.max(0, passed));
+  view.element.addEventListener("click", (event) => {
+    if (editing) return editing.editor.tap(event);
+    const symbol = view.nearestSpot(view.pointAt(event), (name) => CHORD.test(name));
+    if (!symbol) return;
+    event.stopPropagation();
+    const [bar, index] = symbol.split(":").map(Number);
+    editCurrent({ bar, tick: spansOf(chart)[bar][index].at });
   });
 
   const resized = new ResizeObserver(() => draw());
@@ -353,10 +341,10 @@ export const chartStage = (song: Song, file: SongChart, startVariation: string |
     layers.subscribe(() => (draw(), label())),
     bandSettings.subscribe(() => {
       bandWindow?.show();
-      void player.change(session()).catch(soundsFailed);
+      retune();
     }),
     practice.subscribe(() => {
-      if (key() === chart.key) void player.change(session()).catch(soundsFailed);
+      if (editing || key() === chart.key) retune();
       else compose();
       bandWindow?.show();
       label();
@@ -366,35 +354,45 @@ export const chartStage = (song: Song, file: SongChart, startVariation: string |
   host.footer.replaceChildren(...tools);
   compose();
   label();
-  resized.observe(pane);
-  window.addEventListener("pagehide", save);
+  resized.observe(view.element);
+  if (host.startEditing) editSong();
 
+  const { author } = file;
   return {
     element: host.element,
     footer: host.footer,
-    heading: () => ({ title: song.title, subtitle: [original.composer, variation()?.name, variation()?.mine === false && variation()!.author.name].filter(Boolean).join(" · ") }),
-    display() {
-      const { mode } = sheetDisplay.get();
-      return { icon: mode, items: SHEET_MODES.map((option) => ({ label: MODES[option], leading: icon(option), checked: option === mode, select: () => (sheetDisplay.set({ mode: option }), label()) })) };
-    },
+    heading: () => ({
+      title: song.created ? original.title : song.title,
+      subtitle: [original.composer, author && `by ${author.name}`, variation()?.name, variation()?.mine === false && variation()!.author.name].filter(Boolean).join(" · "),
+    }),
+    display: () => ({
+      icon: mode(),
+      items: SHEET_MODES.filter((option) => option !== "compare" || images.length > 0).map((option) => ({ label: MODES[option], leading: icon(option), checked: option === mode(), select: () => (sheetDisplay.set({ mode: option }), label()) })),
+    }),
     versions: () => [
-      { label: "Clean Chart", leading: icon("chart"), checked: !chosen, select: () => choose(undefined) },
+      { label: song.created ? "Original" : "Clean Chart", note: changedBy ? `Edited by ${changedBy.name}` : undefined, leading: author ? avatar(author) : icon("chart"), checked: !chosen, select: () => choose(undefined) },
       ...variations.map(({ id, name, author, mine }) => ({ label: name, note: mine ? undefined : author.name, leading: avatar(author), checked: id === chosen, select: () => choose(id) })),
-      { label: "New Variation", leading: icon("plus"), select: create },
+      { label: "New Variation", leading: icon("plus"), select: () => create() },
     ],
     advance(direction) {
+      const { element: pane } = view;
       const room = direction > 0 ? pane.scrollHeight - pane.clientHeight - pane.scrollTop : pane.scrollTop;
       if (room <= 4) return false;
       pane.scrollBy({ top: direction * pane.clientHeight * 0.85, behavior: "smooth" });
       return true;
     },
-    isEditing: () => editing !== undefined,
+    editing: () => editing && { leading: editing.editor.history, trailing: editing.actions },
+    type(event) {
+      if (event.key === "Escape") return finish();
+      if (event.key === " ") return event.preventDefault(), play.click();
+      if (editing!.editor.type(event)) event.preventDefault();
+    },
     destroy() {
       player.stop();
+      editing?.editor.destroy();
       resized.disconnect();
       unsubscribe.forEach((off) => off());
-      window.removeEventListener("pagehide", save);
-      save();
+      void sendEverything();
     },
   };
 };

@@ -1,15 +1,19 @@
 import "./styles.css";
 import { isIn, onAccount, refreshAccount } from "./account";
-import { loadCatalog, type Catalog, type Song } from "./catalog";
+import { loadCatalog, slugify, type Catalog, type Song } from "./catalog";
 import { chartsReady, hasChart, onCharted, refreshCharted } from "./charts";
 import { cleanChart } from "./clean";
+import { saveSong } from "./drafts";
 import { gate } from "./gate";
 import { home } from "./home";
 import { importDeviceData } from "./import";
 import { CHART, favourites, placeOf, remember, type Opened } from "./library";
+import { createdId, isCreatedId, newSong } from "./music/edit/song";
 import { keepOffline, registerOffline } from "./offline";
 import { pager } from "./pager";
+import { sendEverything } from "./sender";
 import { bandSettings, practice } from "./settings";
+import { BLANK, songForm } from "./song-form";
 import { persistStorage } from "./storage";
 import { startSync } from "./sync";
 import { toast } from "./toast";
@@ -20,7 +24,7 @@ const CALM = 1500;
 const app = document.getElementById("app")!;
 
 type View = { song: Song; opened: Opened };
-type Visit = { page?: number; inApp?: boolean };
+type Visit = { page?: number; inApp?: boolean; edit?: boolean };
 
 const visit = () => (history.state ?? {}) as Visit;
 
@@ -42,8 +46,14 @@ function viewAt(catalog: Catalog, path: string): View | undefined {
   return { song, opened: { chart: false, scan, page } };
 }
 
+const createdIn = (path: string) => {
+  const [, kind, slug = ""] = path.split("/");
+  return kind === "s" && isCreatedId(slug) ? slug : undefined;
+};
+
 function start(catalog: Catalog) {
   let current: ReturnType<typeof viewer> | undefined;
+  let looked: string | undefined;
 
   function render() {
     const previous = current;
@@ -51,15 +61,22 @@ function start(catalog: Catalog) {
     const view = viewAt(catalog, location.pathname);
     previous?.destroy(!view);
     if (!view) {
+      const missing = createdIn(location.pathname);
+      if (missing && missing !== looked) {
+        looked = missing;
+        return void refreshCharted().catch(() => undefined).then(render);
+      }
       if (location.pathname !== "/") history.replaceState(null, "", "/");
       return;
     }
     const { song, opened } = view;
+    const startEditing = visit().edit === true;
+    if (startEditing) history.replaceState({ ...visit(), edit: undefined }, "");
     current = viewer({
       song,
       opened,
-      makeStage: opened.chart ? cleanChart(song, opened.variation) : pager(catalog, opened.scan, opened.page),
-      open: (other) => navigate({ song, opened: other }, true),
+      makeStage: opened.chart ? cleanChart(song, { variation: opened.variation, startEditing }) : pager(catalog, opened.scan, opened.page),
+      open: (other) => navigate({ song, opened: other }, { replace: true }),
       moved(to) {
         remember(song, to);
         history.replaceState({ ...visit(), page: to.chart ? undefined : to.page }, "", urlOf({ song, opened: to }));
@@ -67,15 +84,15 @@ function start(catalog: Catalog) {
       close,
       shuffle() {
         const next = homeView.random(song);
-        if (next) navigate({ song: next, opened: placeOf(next) }, true);
+        if (next) navigate({ song: next, opened: placeOf(next) }, { replace: true });
       },
     });
     if (!previous) current.element.classList.add("entering");
     app.append(current.element);
   }
 
-  function navigate(view: View, replace = false) {
-    const state: Visit = { page: view.opened.chart ? undefined : view.opened.page, inApp: true };
+  function navigate(view: View, { replace = false, edit = false } = {}) {
+    const state: Visit = { page: view.opened.chart ? undefined : view.opened.page, inApp: true, ...(edit && { edit }) };
     history[replace ? "replaceState" : "pushState"](state, "", urlOf(view));
     render();
   }
@@ -86,9 +103,22 @@ function start(catalog: Catalog) {
     render();
   }
 
-  const homeView = home(catalog, (song) => navigate({ song, opened: placeOf(song) }));
+  function create() {
+    songForm({
+      name: "New Song", action: "Create", details: BLANK, isOwn: true, forms: true,
+      submit(details, form) {
+        const id = createdId(slugify(details.title));
+        saveSong(newSong(id, details, form));
+        const song = catalog.song(id)!;
+        navigate({ song, opened: placeOf(song) }, { edit: true });
+      },
+    });
+  }
+
+  const homeView = home(catalog, { open: (song) => navigate({ song, opened: placeOf(song) }), create });
   app.replaceChildren(homeView.element);
   window.addEventListener("popstate", render);
+  window.addEventListener("song-replaced", render);
   render();
 
   let waiting = 0;
@@ -99,6 +129,7 @@ function start(catalog: Catalog) {
   [favourites, bandSettings, practice].forEach((store) => store.subscribe(keep));
   onCharted(keep);
   keep();
+  void sendEverything();
 }
 
 window.addEventListener("storage-failed", () => toast("This device did not save your change"));

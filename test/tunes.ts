@@ -1,3 +1,4 @@
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import type { Bar, Chart } from "../src/music/chart.ts";
 
 export const changes = (time: string, text: string): Chart => ({
@@ -10,3 +11,6 @@ export const RHYTHM = changes("4/4", "Cmaj7 A7 | Dm7 G7 | Em7 A7 | Dm7 G7 | Gm7 
 export const MINOR = changes("4/4", "Am7 | Am7 | Dm7 | Dm7 | Bm7b5 | E7b9 | Am7 | Am7 | Gm7 | C7 | Fmaj7 | Fmaj7 | Bm7b5 | E7b9 | Am7 | E7b9");
 export const CYCLE = changes("4/4", "Cmaj7 | Am7 | Dm7 | G7 | Em7 | A7 | Dm7 | G7 | Cmaj7 | C7 | Fmaj7 | Fm7 | Em7 | A7 | Dm7 | G7");
 export const WALTZ = changes("3/4", "Fmaj7 | D7 | Gm7 | C7 | Am7 | Abdim7 | Gm7 | C7");
+
+const FOLDER = "data/charts";
+export const TUNES: Chart[] = existsSync(FOLDER) ? readdirSync(FOLDER).filter((file) => file.endsWith(".json")).map((file) => JSON.parse(readFileSync(`${FOLDER}/${file}`, "utf8")) as Chart) : [];

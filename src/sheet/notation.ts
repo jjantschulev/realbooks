@@ -1,4 +1,4 @@
-import { barTicks, isNote, meters, type Bar, type Chart, type Event, type Mark, type Meter } from "../music/chart.ts";
+import { barTicks, isNote, lands, meters, type Chart, type Event, type Mark, type Meter, writtenBars } from "../music/chart.ts";
 import { parseDuration, TICKS, tripletGroups, type Duration } from "../music/duration.ts";
 import { signature } from "../music/key.ts";
 import { parsePitch, staffPosition } from "../music/pitch.ts";
@@ -75,8 +75,10 @@ export function notate(chart: Chart): Measure[] {
   const before = (index: number): Event | undefined => chart.bars[cameFrom(index)]?.notes?.at(-1);
   const isTiedTo = (from: Event | undefined, pitch: string) => from !== undefined && isNote(from) && from.tie === true && from.pitch === pitch;
 
+  const written = writtenBars(chart);
   return chart.bars.map((bar, index) => {
     const meter = timing[index];
+    if (index >= written) return { index, meter, ...EMPTY };
     const alters = signature(meter.key);
     const altered = new Map<number, number>();
     const sounded = new Map<number, number>();
@@ -113,11 +115,11 @@ export function notate(chart: Chart): Measure[] {
       const up = pointsUp(group.map(({ y }) => y));
       for (const item of group) Object.assign(item, { beam: group, up });
     }
-    const lands = bar.section !== undefined || bar.coda || opensRepeat(bar) || (bar.ending !== undefined && chart.bars[index - 1]?.ending !== bar.ending);
+    const landing = lands(chart.bars, index);
     const [only, ...others] = spans[index];
     const held = index ? spans[index - 1] : [];
-    const repeatsChord = !bar.pickup && !lands && others.length === 0 && held.length === 1 && only?.symbol === held[0].symbol && !only.optional;
-    const isPushed = !lands && only?.continued === true && held.length > 1 && held.at(-1)!.ticks <= TICKS / 2;
+    const repeatsChord = !bar.pickup && !landing && others.length === 0 && held.length === 1 && only?.symbol === held[0].symbol && !only.optional;
+    const isPushed = !landing && only?.continued === true && held.length > 1 && held.at(-1)!.ticks <= TICKS / 2;
     const marks = spans[index].map((span, chord) => ({ ...span, chord })).filter(({ continued }) => !continued || (others.length === 0 && !isPushed));
     return {
       index, meter, items, triplets, repeatsChord, beats: [],
@@ -129,15 +131,22 @@ export function notate(chart: Chart): Measure[] {
   });
 }
 
+const EMPTY = { items: [], triplets: [], beats: [], chords: [], repeatsChord: false };
+
+export const drafted = ({ bars }: Chart, measures: Measure[]): Measure[] =>
+  measures.map((measure, index) => {
+    const { notes, chords = [] } = bars[index];
+    const written = measure.chords.filter(({ tick }) => chords.some(({ beat }) => Math.round((beat - 1) * TICKS) === tick));
+    return { ...measure, ...(!notes && { items: [], triplets: [] }), chords: written, repeatsChord: false };
+  });
+
 export const chordsOnly = (measure: Measure): Measure => ({ ...measure, items: [], triplets: [], beats: beatsToCount(measure) });
 
 function beatsToCount({ chords, meter: { time, ticks }, repeatsChord }: Measure): number[] {
-  const even = chords.length > 0 && chords.every(({ tick }, at) => tick === (at * ticks) / chords.length);
+  const even = chords.every(({ tick }, at) => tick === (at * ticks) / chords.length);
   if (even || repeatsChord || ticks < barTicks(time)) return [];
   const beat = time.endsWith("/8") ? TICKS * 1.5 : TICKS;
   return Array.from({ length: ticks / beat }, (_, at) => at * beat).filter((tick) => !chords.some((chord) => chord.tick === tick));
 }
-
-const opensRepeat = ({ repeat }: Bar) => repeat === "start" || repeat === "both";
 
 const slashes = (time: string): Event[] => Array.from({ length: Math.round(barTicks(time) / TICKS) }, () => ({ rest: true, duration: "q" }));

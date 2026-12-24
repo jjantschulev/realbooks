@@ -1,6 +1,6 @@
 import type { Song } from "./catalog";
 import { hasChart } from "./charts";
-import { h, icon } from "./dom";
+import { fill, h, icon } from "./dom";
 import { favourites, isFavourite, toggleFavourite, type Opened } from "./library";
 import { createPopovers, menuItem, type MenuItem } from "./popover";
 import type { MakeStage, Stage } from "./stage";
@@ -21,6 +21,8 @@ export function viewer({ song, opened, makeStage, open, moved, close, shuffle }:
   const subtitle = h("div", { className: "subtitle" });
   const star = h("button", { className: "star", ariaLabel: "Favourite", onclick: () => toggleFavourite(song) });
   const back = h("button", { className: "back", ariaLabel: "Back", onclick: close }, icon("back"));
+  const leading = h("div", { className: "actions" });
+  const trailing = h("div", { className: "actions" });
   const random = h("button", { className: "random", ariaLabel: "Random song", onclick: shuffle }, icon("shuffle"));
   const books = h("button", { className: "switch", ariaLabel: "Other versions" }, icon("books"));
   const display = h("button", { className: "display", ariaLabel: "Display" });
@@ -29,7 +31,7 @@ export function viewer({ song, opened, makeStage, open, moved, close, shuffle }:
   popovers.attach(books, booksMenu);
   popovers.attach(display, displayMenu);
 
-  const bar = h("header", { className: "bar" }, back, h("div", { className: "heading" }, title, subtitle), h("div", { className: "actions" }, random, books, display, star), booksMenu, displayMenu);
+  const bar = h("header", { className: "bar" }, leading, h("div", { className: "heading" }, title, subtitle), trailing, booksMenu, displayMenu);
   const root = h("div", { className: "viewer" }, bar);
   root.addEventListener("animationend", (event) => event.target === root && root.classList.remove("entering"));
   popovers.guard(root);
@@ -49,6 +51,9 @@ export function viewer({ song, opened, makeStage, open, moved, close, shuffle }:
 
   function refresh() {
     if (!stage) return;
+    const editing = stage.editing?.();
+    fill(leading, editing?.leading ?? [back]);
+    fill(trailing, editing?.trailing ?? [random, books, display, star]);
     const heading = stage.heading();
     title.textContent = heading.title;
     subtitle.textContent = heading.subtitle;
@@ -63,14 +68,14 @@ export function viewer({ song, opened, makeStage, open, moved, close, shuffle }:
     displayMenu.replaceChildren(...modes.map((item) => menuItem({ ...item, select: () => (popovers.close(), item.select()) })));
   }
 
-  const current = makeStage({ refresh, popovers, moved });
+  const current = makeStage({ refresh, popovers, moved, close });
   stage = current;
   root.append(current.element);
   if (current.footer) root.append(current.footer);
 
   const zoomed = () => (visualViewport?.scale ?? 1) > 1.01;
   const tap = (event: MouseEvent) => {
-    if (zoomed() || current.isEditing?.() || (event.target as Element).closest("button")) return;
+    if (zoomed() || current.editing?.() || (event.target as Element).closest("button")) return;
     const x = event.clientX / window.innerWidth;
     if ((x < 0.25 && current.advance(-1)) || (x > 0.75 && current.advance(1))) return;
     root.classList.toggle("chrome-hidden");
@@ -83,10 +88,11 @@ export function viewer({ song, opened, makeStage, open, moved, close, shuffle }:
   }, true);
 
   const onKey = (event: KeyboardEvent) => {
-    if ((event.target as Element).closest?.("input, select")) return;
+    if ((event.target as Element).closest?.("input, select, textarea, dialog")) return;
+    if (current.editing?.()) return current.type?.(event);
     if (["ArrowRight", "PageDown", " "].includes(event.key)) event.preventDefault(), current.advance(1);
     if (["ArrowLeft", "PageUp"].includes(event.key)) event.preventDefault(), current.advance(-1);
-    if (event.key === "Escape") close();
+    if (event.key === "Escape" && !popovers.close()) close();
   };
   window.addEventListener("keydown", onKey);
   const unsubscribe = favourites.subscribe(refresh);

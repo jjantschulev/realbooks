@@ -1,3 +1,4 @@
+import { avatar } from "./avatar";
 import { search, type Catalog, type Song } from "./catalog";
 import { hasChart, onCharted } from "./charts";
 import { h, icon } from "./dom";
@@ -8,12 +9,12 @@ import { limitName, pickRandom, RANDOM_LIMITS, randomSettings } from "./random";
 
 type Open = (song: Song) => void;
 
+const NEWEST = 8;
 const TOP_RANK = 100;
 
-export function home(catalog: Catalog, open: Open) {
+export function home(catalog: Catalog, { open, create }: { open: Open; create: () => void }) {
   const input = h("input", {
     type: "search",
-    placeholder: `Search ${catalog.songs.length.toLocaleString()} songs`,
     autocomplete: "off",
     spellcheck: false,
     enterKeyHint: "search",
@@ -37,7 +38,7 @@ export function home(catalog: Catalog, open: Open) {
       },
     }),
   );
-  const shuffle = h("button", { className: "shuffle", ariaLabel: "Random song" }, icon("shuffle"));
+  const shuffle = h("button", { className: "shuffle round", ariaLabel: "Random song" }, icon("shuffle"));
   const limit = h(
     "select",
     { className: "limit", ariaLabel: "Random from", onchange: () => randomSettings.set({ top: Number(limit.value) }) },
@@ -56,6 +57,7 @@ export function home(catalog: Catalog, open: Open) {
 
   const render = () => {
     clear.hidden = input.value.trim() === "";
+    input.placeholder = `Search ${catalog.songs.length.toLocaleString()} songs`;
     chips.forEach((chip, i) => chip.classList.toggle("on", active.get(FILTERS[i].group) === FILTERS[i]));
     content.replaceChildren(...(browsing() ? results(visible(), open) : saved(catalog, open)));
   };
@@ -91,8 +93,8 @@ export function home(catalog: Catalog, open: Open) {
     h(
       "header",
       {},
-      h("div", { className: "title-row" }, h("h1", {}, "Real Books"), h("div", { className: "randomizer" }, limit, shuffle, me.button), me.panel),
-      h("label", { className: "search" }, icon("search"), input, clear),
+      h("div", { className: "title-row" }, h("h1", {}, "Real Books"), h("button", { className: "round", ariaLabel: "New song", onclick: create }, icon("plus")), me.button, me.panel),
+      h("div", { className: "find" }, h("label", { className: "search" }, icon("search"), input, clear), h("div", { className: "randomizer" }, limit, shuffle)),
       h("nav", { className: "filters" }, ...chips),
     ),
     content,
@@ -108,9 +110,12 @@ function results(songs: Song[], open: Open) {
 }
 
 function saved(catalog: Catalog, open: Open) {
+  const [liked, recent] = [favouriteSongs(catalog), recentSongs(catalog)];
+  const ours = catalog.songs.filter((song) => song.created && !liked.includes(song) && !recent.includes(song)).slice(0, NEWEST);
   return [
-    section("Favourites", favouriteSongs(catalog), open),
-    section("Recent", recentSongs(catalog), open),
+    section("Favourites", liked, open),
+    section("Recent", recent, open),
+    section("Our Songs", ours, open),
   ].filter((node): node is HTMLElement => node !== null);
 }
 
@@ -126,11 +131,12 @@ function songRow(song: Song, open: Open) {
     event.stopPropagation();
     toggleFavourite(song);
   };
-  const kind = [song.rank <= TOP_RANK && `#${song.rank}`, song.style.name, song.blues && "Blues"].filter(Boolean).join(" · ");
+  const { author } = song.created ?? {};
+  const kind = [song.rank <= TOP_RANK && `#${song.rank}`, author && `by ${author.name}`, song.style.name, song.blues && "Blues"].filter(Boolean).join(" · ");
   const row = h(
     "li",
     { className: "row" },
-    h("div", { className: "text" }, h("div", { className: "title" }, song.title), h("div", { className: "subtitle" }, kind)),
+    h("div", { className: "text" }, h("div", { className: "title" }, song.title), h("div", { className: "subtitle" }, author ? avatar(author) : null, h("span", {}, kind))),
     hasChart(song) && h("span", { className: "charted", title: "Clean chart" }, icon("chart")),
     star,
   );

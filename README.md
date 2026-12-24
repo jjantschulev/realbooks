@@ -1,8 +1,8 @@
 # Real Books
 
-Search, read and practise jazz lead sheets on a phone or iPad. One Cloudflare Worker serves the app, the page scans from R2 and the clean charts from D1.
+Search, read, write and practise jazz lead sheets on a phone or iPad. One Cloudflare Worker serves the app, the page scans from R2 and the clean charts from D1.
 
-A song can have scans from several books and one **clean chart**: the tune as data, drawn in a Real Book hand. The app can transpose, analyse, accompany and reharmonise a clean chart.
+A song can have scans from several books and one **clean chart**: the tune as data, drawn in a Real Book hand. The app can transpose, analyse, accompany and reharmonise a clean chart. Anyone can also write a new song in the app.
 
 ## Modules
 
@@ -11,9 +11,11 @@ Each module only knows the ones above it.
 | Folder | Job | Main entry |
 | --- | --- | --- |
 | `src/music` | The chart format, chords, keys, transposition, harmonic analysis, reharmonisation ideas, words under notes | `chart.ts` |
+| `src/music/edit` | Every change to a chart as a function from one chart to the next: chords, notes, bars, signs, details | `chords.ts`, `notes.ts`, `form.ts` |
 | `src/sheet` | Turns a chart into an SVG page and keeps every symbol apart. `paper.ts` holds the two sorts of paper: staves with the melody, and boxes with only the chords | `engrave.ts`, `fit.ts` |
 | `src/band` | Turns a chart into a bass line and drums, and plays them | `arrange.ts`, `player.ts` |
-| `src/*.ts` | The app: home, viewer, chart screen, editor, account, offline storage | `main.ts` |
+| `src/editor` | The editor: one desk with the chart and its history, and one pad for each of chords, melody and form | `editor.ts`, `desk.ts` |
+| `src/*.ts` | The app: home, viewer, chart screen, account, offline storage | `main.ts` |
 | `worker` | Sign-in with Whop, sync, `/pages/…` from R2, `/api/charts/…` from D1 | `index.ts` |
 | `transcribe` | How to turn a scan into a chart, and the tools that check it | `BRIEF.md` |
 
@@ -36,6 +38,15 @@ A chord is a root, a set of parts and maybe a bass note. `src/music/parts.ts` ho
 
 Charts and lyrics are not in this repository. They live in D1, and `data/charts/` is a local copy that git ignores.
 
+## The editor
+
+The same editor writes new songs, corrects a chart and makes a variation. A variation only gets the chord pad.
+
+- **Desk:** `desk.ts` holds the chart, the cursor and the undo history. A pad reads the desk and writes the next chart to it.
+- **Pads:** `chord-pad.ts` builds a chord from a root and its parts. `note-pad.ts` writes the melody with a piano and note lengths. `form-pad.ts` adds, copies and marks bars.
+- **Rules:** `src/music/edit` keeps every bar full and every tie correct after each change, so a pad cannot make a broken chart. `test/edit.test.ts` checks this with random edits.
+- **Spelling:** `spelling.ts` names a piano key from the chord and the key of the bar.
+
 ## The band
 
 `arrange.ts` plays one chorus at a time. The bass and the drums read the same form, so they agree on phrases, fills and the way back to the top.
@@ -52,8 +63,10 @@ The bass weights come from counts in FiloBass, 48 transcribed bass lines by Ron 
 People sign in with Whop. `worker/whop.ts` is the only file that talks to Whop.
 
 - **Access:** a member of the Whop product can open the app. Other people join the waitlist of its plan and wait. The Worker asks Whop again every 10 minutes, with the refresh token that it stores for each session.
-- **Rights:** everyone sees every variation, and only its author can change it. An admin of the Whop business can also correct the original chords and lyrics in the app.
+- **Rights:** everyone sees every variation, and only its author can change it. Anyone can create a song, and everyone sees it with the name of its author. Only its author and the admins of the Whop business can change or delete it. Only admins can correct the songs from the books.
+- **Authors:** `charts.created_by` is the author of a created song, and empty for a song from the books. `charts.edited_by` is the last person who changed the chart or the lyrics in the app.
 - **Saved things:** `src/saved.ts` keeps favourites, places, practice settings, layers and band settings. The device copy is a cache. `src/sync.ts` sends changes to the account, and the last change wins. Only the page layout stays on the device, because it depends on the screen.
+- **Songs:** `src/drafts.ts` keeps a changed song on the device until the server has it, and `src/outbox.ts` does the same for variations and lyrics. A save names the version it started from, so two devices cannot overwrite each other without a question.
 
 To add something new to the account, use `savedGroup` for a set of settings or `savedFolder` for one value for each song.
 
@@ -65,13 +78,13 @@ The app stores the words of a song as plain text, one phrase on each line. `lyri
 
 ```sh
 npm install
-npm test                                     # accounts, music, band, and overlap checks in every key
+npm test                                     # accounts, music, band, editor, and overlap checks in every key
 npm run dev                                  # app only, no pages and no charts
 npm run preview                              # app and Worker, local R2 and D1
 node test/fake-whop.ts 8799                  # a Whop with test people; set WHOP_API="http://127.0.0.1:8799" in .dev.vars
 npm run deploy                               # build and publish
 npm run migrate                              # update the D1 tables
-npm run charts -- pull --remote              # copy the charts from D1 to data/charts
+npm run charts -- pull --remote              # copy the book charts from D1 to data/charts
 npm run charts -- push --remote              # check the charts and send them to D1; pull first if someone changed one in the app
 npm run convert-pages -- <jpeg-dir> <png-dir>  # scans to 4-level grey PNG
 npm run upload-pages -- <png-dir>            # PNG pages to R2

@@ -11,7 +11,7 @@ const [direction, where = "--local"] = process.argv.slice(2);
 const wrangler = (...args: string[]) => execFileSync("npx", ["wrangler", "d1", "execute", "realbooks", where, "--yes", ...args], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
 const SEEN = `.wrangler/charts-seen${where}.json`;
 const print = (data: string) => createHash("sha256").update(data).digest("hex");
-const stored = () => (JSON.parse(wrangler("--json", "--command", "SELECT song, data FROM charts")) as [{ results: { song: string; data: string }[] }])[0].results;
+const stored = () => (JSON.parse(wrangler("--json", "--command", "SELECT song, data FROM charts WHERE created_by IS NULL")) as [{ results: { song: string; data: string }[] }])[0].results;
 const remember = (rows: { song: string; data: string }[]) => writeFileSync(SEEN, JSON.stringify(Object.fromEntries(rows.map(({ song, data }) => [song, print(data)]))));
 
 const quote = (text: string) => `'${text.replaceAll("'", "''")}'`;
@@ -25,7 +25,7 @@ function push() {
   if (fixed.length) throw new Error(`Changed in the app since your last pull: ${fixed.map(({ song }) => song).join(", ")}. Run "npm run charts -- pull ${where}" first.`);
   const file = join(mkdtempSync(join(tmpdir(), "charts-")), "charts.sql");
   writeFileSync(file, charts.map((chart) =>
-    `INSERT INTO charts (song, data) VALUES (${quote(chart.song)}, ${quote(JSON.stringify(chart))}) ON CONFLICT (song) DO UPDATE SET data = excluded.data, updated_at = CURRENT_TIMESTAMP WHERE data <> excluded.data;`,
+    `INSERT INTO charts (song, data, created_at) VALUES (${quote(chart.song)}, ${quote(JSON.stringify(chart))}, CURRENT_TIMESTAMP) ON CONFLICT (song) DO UPDATE SET data = excluded.data, updated_at = CURRENT_TIMESTAMP WHERE data <> excluded.data;`,
   ).join("\n"));
   wrangler("--file", file);
   remember(stored());

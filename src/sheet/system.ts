@@ -16,7 +16,11 @@ export type Annotations = {
   links?: { from: string; to: string; kind: "pair" | "resolve" }[];
 };
 export type View = { bar: Bar; measure: Measure; spacing: Spacing; volta?: { opens: boolean; closes: boolean } };
-export type System = { shapes: Shape[]; skyline: Skyline; bars: { index: number; box: Box }[] };
+export type Columns = [tick: number, x: number][];
+export type Placed = { index: number; box: Box; columns: Columns };
+export type System = { shapes: Shape[]; skyline: Skyline; bars: Placed[] };
+export const noteSpot = (bar: number, event: number) => `note ${bar}:${event}`;
+export const sectionSpot = (bar: number) => `section ${bar}`;
 
 const THICK = 0.55;
 const STEM = 0.13;
@@ -246,15 +250,18 @@ export function drawSystem({ paper, views, widths, start, left, width, startKey,
     const beams = new Set(measure.items.flatMap(({ beam }) => (beam ? [beam] : [])));
     for (const beam of beams) drawBeam(beam.map((item) => placed.find((head) => head.item === item)!), barShapes);
     for (const head of placed) {
-      if (head.item.kind === "note") drawNote(head, barShapes, annotations.notes?.get(`${measure.index}:${head.item.event}`));
-      else if (head.item.kind === "rest") drawRest(head.item, head.x, barShapes);
-      else barShapes.push(glyphShape("rest", "slash", head.x, 2));
+      const drawn: Shape[] = [];
+      if (head.item.kind === "note") drawNote(head, drawn, annotations.notes?.get(`${measure.index}:${head.item.event}`));
+      else if (head.item.kind === "rest") drawRest(head.item, head.x, drawn);
+      else drawn.push(glyphShape("rest", "slash", head.x, 2));
+      const spot = noteSpot(measure.index, head.item.event);
+      barShapes.push(...drawn.map((shape) => (shape.role === "head" || shape.role === "rest" ? { ...shape, spot } : shape)));
     }
     for (const triplet of measure.triplets) drawTriplet(triplet.map((item) => placed.find((head) => head.item === item)!), barShapes);
     keep(barShapes);
     heads.push(...placed);
     chordRow.push({ view, at, right: end });
-    bars.push({ index: measure.index, box: { left: from, top: 0, right: end, bottom: STAFF } });
+    bars.push({ index: measure.index, box: { left: from, top: 0, right: end, bottom: STAFF }, columns: [...at] });
     x = end;
   });
 
@@ -278,7 +285,7 @@ export function drawSystem({ paper, views, widths, start, left, width, startKey,
   for (const head of heads) if (head.item.marks.length) drawMarks(head, skyline, shapes);
 
   drawChords(paper, chordRow, skyline, keep, annotations, anchors);
-  views.forEach(({ bar }, slot) => bar.section && drawSection(bar.section, bars[slot].box.left, skyline, keep));
+  views.forEach(({ bar }, slot) => bar.section && drawSection(bar.section, bars[slot].box.left, skyline, (added) => keep(added.map((shape) => ({ ...shape, spot: sectionSpot(bars[slot].index) })))));
   drawVoltas(chordRow, bars, skyline, keep);
   if (annotations.lyrics) drawLyrics(heads, annotations.lyrics, skyline, keep, x);
   drawRoadmap(views, bars, skyline, keep, x);

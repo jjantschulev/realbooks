@@ -28,11 +28,11 @@ type Pass = { first?: boolean; last?: boolean };
 
 export function playOrder(chart: Chart, { first = false, last = false }: Pass = {}): number[] {
   const { bars } = chart;
-  const coda = bars.findIndex((bar) => bar.coda);
-  const end = coda < 0 ? bars.length : coda;
   const intro = introLength(chart);
   const jumpAt = bars.findIndex(({ jump, afterSolos }) => jump && (!afterSolos || last));
   const top = bars.findIndex((bar, index) => index >= intro && !bar.pickup);
+  const coda = bars.findIndex((bar, index) => bar.coda && bars.slice(top, index).some(({ toCoda }) => toCoda));
+  const end = coda < 0 ? bars.length : coda;
   const order: number[] = [];
 
   const repeatStart = (from: number) => {
@@ -62,7 +62,7 @@ export function playOrder(chart: Chart, { first = false, last = false }: Pass = 
     if (!bar.pickup || first) order.push(at);
     const landing = jumped || (last && jumpAt < 0);
     if (bar.fine && landing && (jumped ? bars[jumpAt].jump!.endsWith("Fine") : true)) return order;
-    if (bar.toCoda && landing) return [...order, ...bars.slice(coda).map((_, offset) => coda + offset)];
+    if (bar.toCoda && landing && coda > at) return [...order, ...bars.slice(coda).map((_, offset) => coda + offset)];
     if (closes(bar) && !jumped && !isWholeForm(start, at)) {
       const wanted = bar.ending ? endingsFrom(at) : 2;
       if (pass < Math.max(wanted, 2) && !(bar.ending && bar.ending === wanted)) {

@@ -11,6 +11,6 @@ export const limitName = (top: number) => (top ? `Top ${top}` : "All songs");
 export function pickRandom(songs: Song[], current?: Song) {
   const { top } = randomSettings.get();
   const ranked = [...songs].sort((a, b) => a.rank - b.rank);
-  const pool = (top ? ranked.slice(0, top) : ranked).filter((song) => song !== current);
+  const pool = (top ? ranked.slice(0, top) : ranked).filter((song) => song.slug !== current?.slug);
   return pool[Math.floor(Math.random() * pool.length)];
 }

@@ -70,3 +70,23 @@ export function choice<T extends string>(label: string, options: { name: string;
   select.value = value;
   return [select, back.button];
 }
+
+export function counter(label: string, { min, max, step }: { min: number; max: number; step: number }, change: (value: number) => void) {
+  const input = h("input", { type: "text", inputMode: "numeric", ariaLabel: label, maxLength: 3 });
+  const set = (value: number) => change(Math.min(max, Math.max(min, Math.round(value) || min)));
+  input.onchange = () => set(Number(input.value));
+  const nudge = (name: "minus" | "plus", by: number) => h("button", { type: "button", className: "nudge", ariaLabel: by < 0 ? `Less ${label}` : `More ${label}`, onclick: () => set(Number(input.value) + by) }, icon(name));
+  return { element: h("span", { className: "counter" }, nudge("minus", -step), input, nudge("plus", step)), show: (value: number) => void (input.value = String(value)) };
+}
+
+export function choiceTiles<T>(label: string, options: { name: string; note: string; value: T }[], value: T, change: (value: T) => void) {
+  const tiles = options.map((option) => h("button", {
+    type: "button",
+    className: option.value === value ? "tile on" : "tile",
+    onclick() {
+      tiles.forEach((tile, at) => tile.classList.toggle("on", options[at] === option));
+      change(option.value);
+    },
+  }, option.name, h("small", {}, option.note)));
+  return h("div", { className: "tiles", role: "group", ariaLabel: label }, ...tiles);
+}

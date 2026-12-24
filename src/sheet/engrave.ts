@@ -1,13 +1,12 @@
-import type { Bar, Chart } from "../music/chart.ts";
+import { hasNotes, type Bar, type Chart } from "../music/chart.ts";
 import { breakLines, type Line } from "./lines.ts";
-import { chordsOnly, notate, type Measure } from "./notation.ts";
+import { chordsOnly, drafted, notate, type Measure } from "./notation.ts";
 import { BOXES, STAVES, type Paper, type Start } from "./paper.ts";
 import { shift, type Box, type Shape } from "./shapes.ts";
-import type { Skyline } from "./skyline.ts";
 import { spaceOut, type Spacing } from "./spacing.ts";
-import { barExtra, drawSystem, type Annotations, type System, type View } from "./system.ts";
+import { barExtra, drawSystem, type Annotations, type Columns, type Placed, type System, type View } from "./system.ts";
 
-export type Page = { width: number; height: number; shapes: Shape[]; bars: Map<number, Box> };
+export type Page = { width: number; height: number; shapes: Shape[]; bars: Map<number, Box>; columns: Map<number, Columns> };
 export type Layout = { width: number; height?: number; columns?: number; lines?: Line[] };
 
 const GUTTER = 7;
@@ -19,6 +18,10 @@ export type Reading = { paper: Paper; chart: Chart; annotations: Annotations; me
 
 export const read = (chart: Chart, annotations: Annotations = {}) => readingOf(STAVES, chart, notate(chart), annotations);
 export const readChords = (chart: Chart, annotations: Annotations = {}) => readingOf(BOXES, chart, notate(chart).map(chordsOnly), annotations);
+export const readDraft = (chart: Chart, annotations: Annotations = {}) => readingOf(STAVES, chart, drafted(chart, notate(chart)), annotations);
+const readChordDraft = (chart: Chart, annotations: Annotations = {}) => readingOf(BOXES, chart, drafted(chart, notate(chart)).map(chordsOnly), annotations);
+
+export const readSketch = (chart: Chart) => (hasNotes(chart) ? readDraft : readChordDraft)(chart);
 
 function readingOf(paper: Paper, chart: Chart, measures: Measure[], annotations: Annotations): Reading {
   const spacings = measures.map((measure) => spaceOut(measure, paper, annotations));
@@ -101,24 +104,25 @@ function drawLines(reading: Reading, lines: Line[], width: number): System[] {
   return systems;
 }
 
-type Block = { shapes: Shape[]; skyline: Skyline; bars: { index: number; box: Box }[] };
+const across = ({ left, right, ...box }: Box, dx: number, dy: number): Box => ({ left: left + dx, right: right + dx, top: box.top + dy, bottom: box.bottom + dy });
+const movedBy = ({ index, box, columns }: Placed, dx: number, dy: number): Placed => ({ index, box: across(box, dx, dy), columns: columns.map(([tick, x]) => [tick, x + dx]) });
 
-function stack(blocks: Block[], stretch: number): { shapes: Shape[]; bars: [number, Box][]; height: number } {
+function stack(blocks: System[], stretch: number): { shapes: Shape[]; bars: Placed[]; height: number } {
   const shapes: Shape[] = [];
-  const bars: [number, Box][] = [];
+  const bars: Placed[] = [];
   let y = 0;
   let height = 0;
   blocks.forEach(({ skyline, ...block }, at) => {
     const top = Math.min(...block.shapes.map(({ box }) => box.top));
     y = at === 0 ? -top : y + blocks[at - 1].skyline.drop(skyline, ASIDE) + BREATH + stretch;
     shapes.push(...block.shapes.map((shape) => shift(shape, 0, y)));
-    bars.push(...block.bars.map(({ index, box }): [number, Box] => [index, { ...box, top: box.top + y, bottom: box.bottom + y }]));
+    bars.push(...block.bars.map((placed) => movedBy(placed, 0, y)));
     height = Math.max(height, ...block.shapes.map(({ box }) => box.bottom + y));
   });
   return { shapes, bars, height };
 }
 
-function splitColumns(blocks: Block[], columns: number): Block[][] {
+function splitColumns(blocks: System[], columns: number): System[][] {
   if (columns === 1) return [blocks];
   const heights = blocks.map((_, at) => stack(blocks.slice(0, at + 1), 0).height);
   const cut = blocks.findIndex((_, at) => at > 0 && Math.max(heights[at], stack(blocks.slice(at + 1), 0).height) <= Math.max(heights[at + 1] ?? Infinity, stack(blocks.slice(at + 2), 0).height || 0));
@@ -132,10 +136,12 @@ export function engrave(reading: Reading, { width, height, columns = 1, lines }:
   const natural = Math.max(...groups.map((group) => stack(group, 0).height));
   const spare = height ? Math.max(0, height - natural) : 0;
   const stacks = groups.map((group) => stack(group, Math.min(MAX_STRETCH, spare / Math.max(1, group.length - 1))));
+  const bars = stacks.flatMap(({ bars }, at) => bars.map((placed) => movedBy(placed, at * (column + GUTTER), 0)));
   return {
     width,
     height: Math.max(...stacks.map((each) => each.height)),
     shapes: stacks.flatMap(({ shapes }, at) => shapes.map((shape) => shift(shape, at * (column + GUTTER), 0))),
-    bars: new Map(stacks.flatMap(({ bars }, at) => bars.map(([index, box]): [number, Box] => [index, { ...box, left: box.left + at * (column + GUTTER), right: box.right + at * (column + GUTTER) }]))),
+    bars: new Map(bars.map(({ index, box }) => [index, box])),
+    columns: new Map(bars.map(({ index, columns }) => [index, columns])),
   };
 }
