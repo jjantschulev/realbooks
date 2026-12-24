@@ -30,7 +30,7 @@ export function overlaps({ shapes }: Page): string[] {
     for (let j = i + 1; j < byLeft.length && byLeft[j].box.left < a.box.right; j++) {
       const b = byLeft[j];
       if (!against(a.role).includes(b.role) && !against(b.role).includes(a.role)) continue;
-      if (["volta", "section", "time"].includes(a.role) && a.role === b.role) continue;
+      if (["volta", "section"].includes(a.role) && a.role === b.role) continue;
       if (collide(a, b)) found.push(`${describe(a)} hits ${describe(b)}`);
     }
   });

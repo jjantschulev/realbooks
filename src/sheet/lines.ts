@@ -34,15 +34,16 @@ function chunk(bars: Bar[], segment: number[], perLine: number): number[][] {
 }
 
 export function breakLines(bars: Bar[], perLine: number, fits: (indexes: number[]) => boolean): Line[] {
-  const split = (indexes: number[], size: number): number[][] => (size <= 1 || fits(indexes) ? [indexes] : chunk(bars, indexes, size / 2).flatMap((half) => split(half, size / 2)));
+  type Part = { bars: number[]; size: number };
+  const split = (part: Part): Part[] => (part.size <= 1 || fits(part.bars) ? [part] : chunk(bars, part.bars, part.size / 2).flatMap((half) => split({ bars: half, size: part.size / 2 })));
   const lines: Line[] = [];
   for (const segment of segmentsOf(bars)) {
     const { ending } = bars[segment[0]];
     const firstEnding = bars.findLastIndex((bar, at) => at < segment[0] && bar.ending === 1 && bars[at - 1]?.ending !== 1);
-    for (const indexes of chunk(bars, segment, perLine).flatMap((line) => split(line, perLine))) {
+    for (const { bars: indexes, size } of chunk(bars, segment, perLine).flatMap((line) => split({ bars: line, size: perLine }))) {
       const counted = indexes.filter((index) => !bars[index].pickup).length;
-      const under = ending && ending > 1 && indexes[0] === segment[0] && counted < perLine ? firstEnding : undefined;
-      lines.push({ bars: indexes, slots: Math.max(counted, 1) / perLine, under });
+      const under = ending && ending > 1 && indexes[0] === segment[0] && counted < size ? firstEnding : undefined;
+      lines.push({ bars: indexes, slots: Math.max(counted, 1) / size, under });
     }
   }
   return lines;

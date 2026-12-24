@@ -1,4 +1,4 @@
-import { barTicks, isNote, meters, type Chart, type Event, type Mark, type Meter } from "../music/chart.ts";
+import { barTicks, isNote, meters, type Bar, type Chart, type Event, type Mark, type Meter } from "../music/chart.ts";
 import { parseDuration, TICKS, tripletGroups, type Duration } from "../music/duration.ts";
 import { signature } from "../music/key.ts";
 import { parsePitch, staffPosition } from "../music/pitch.ts";
@@ -38,10 +38,14 @@ function beamWindow(time: string, items: Item[]): number {
   return ["4/4", "2/2"].includes(time) && !fine ? TICKS * 2 : TICKS;
 }
 
+const lengthOfItems = (items: Item[]) => items.reduce((sum, { length }) => sum + length.ticks, 0);
+
 function beamsOf(items: Item[], triplets: Item[][], time: string): Item[][] {
   const groups: Item[][] = [];
   const window = beamWindow(time, items);
-  const groupOf = (item: Item) => triplets.find((triplet) => triplet.includes(item)) ?? Math.floor(item.tick / window);
+  const late = barTicks(time) - lengthOfItems(items);
+  const wide = triplets.filter((triplet) => lengthOfItems(triplet) >= TICKS);
+  const groupOf = (item: Item) => wide.find((triplet) => triplet.includes(item)) ?? Math.floor((item.tick + late) / window);
   for (const item of items) {
     const open = groups.at(-1);
     const last = open?.at(-1);
@@ -60,22 +64,26 @@ const pointsUp = (lines: number[]) => {
 export function notate(chart: Chart): Measure[] {
   const timing = meters(chart);
   const spans = spansOf(chart);
-  let previous = new Map<number, number>();
-  const last = (index: number): Event | undefined => chart.bars[index]?.notes?.at(-1);
-  const before = (index: number): Event | undefined => {
-    const { ending } = chart.bars[index];
-    if (!ending || ending === 1 || chart.bars[index - 1]?.ending === ending) return last(index - 1);
-    return last(chart.bars.findLastIndex((bar, at) => at < index && !bar.ending));
+  const alterations: Map<number, number>[] = [];
+  const cameFrom = (index: number): number => {
+    const { ending, coda } = chart.bars[index];
+    if (coda) return chart.bars.findIndex(({ toCoda }) => toCoda);
+    if (!ending || ending === 1 || chart.bars[index - 1]?.ending === ending) return index - 1;
+    return chart.bars.findLastIndex((bar, at) => at < index && !bar.ending);
   };
+  const before = (index: number): Event | undefined => chart.bars[cameFrom(index)]?.notes?.at(-1);
   const isTiedTo = (from: Event | undefined, pitch: string) => from !== undefined && isNote(from) && from.tie === true && from.pitch === pitch;
 
   return chart.bars.map((bar, index) => {
     const meter = timing[index];
     const alters = signature(meter.key);
     const altered = new Map<number, number>();
+    const sounded = new Map<number, number>();
+    const previous = alterations[cameFrom(index)] ?? new Map<number, number>();
     const accidentalFor = (pitch: string, tied: boolean): GlyphName | undefined => {
       const { step, alter, octave } = parsePitch(pitch);
       const line = octave * 7 + step;
+      sounded.set(line, alter);
       if (tied) return undefined;
       const stale = !altered.has(line) && previous.has(line) && previous.get(line) !== alter;
       const shown = stale || alter !== (altered.get(line) ?? alters[step]);
@@ -97,23 +105,25 @@ export function notate(chart: Chart): Measure[] {
       const tie = !event.tie ? "none" : next && isNote(next) && next.pitch === event.pitch ? "next" : "out";
       return { ...base, kind: "note", y, up: y > MIDDLE, accidental, graces, marks: event.marks ?? [], optional: event.optional ?? false, tie, tiedIn };
     });
-    previous = new Map([...altered].filter(([line, alter]) => alter !== alters[line % 7]));
+    alterations[index] = new Map([...sounded].filter(([line, alter]) => alter !== alters[line % 7]));
 
     const triplets = tripletGroups(items.map((_, at) => (bar.notes ? bar.notes[at].duration : "q"))).map((group) => group.map((at) => items[at]));
     for (const group of beamsOf(items, triplets, meter.time)) {
       const up = pointsUp(group.map(({ y }) => y));
       for (const item of group) Object.assign(item, { beam: group, up });
     }
-    const marks = spans[index].map((span, chord) => ({ ...span, chord })).filter(({ continued }) => !continued);
-    const before_ = index ? spans[index - 1].at(-1)?.symbol : undefined;
-    const isSame = spans[index].length === 1 && spans[index][0].symbol === before_ && !spans[index][0].optional;
-    const carried = spans[index].length > 0 && marks.length < spans[index].length;
-    const repeatsChord = !bar.pickup && (isSame || (carried && marks.length === 0));
+    const lands = bar.section !== undefined || bar.coda || opensRepeat(bar) || (bar.ending !== undefined && chart.bars[index - 1]?.ending !== bar.ending);
+    const [only, ...others] = spans[index];
+    const held = index ? spans[index - 1] : [];
+    const repeatsChord = !bar.pickup && !lands && others.length === 0 && held.length === 1 && only?.symbol === held[0].symbol && !only.optional;
+    const marks = spans[index].map((span, chord) => ({ ...span, chord })).filter(({ continued }) => !continued || others.length === 0);
     return {
       index, meter, items, triplets, repeatsChord,
       chords: repeatsChord ? [] : marks.map(({ chord, at, symbol, optional }) => ({ chord, tick: at, symbol, optional })),
     };
   });
 }
+
+const opensRepeat = ({ repeat }: Bar) => repeat === "start" || repeat === "both";
 
 const slashes = (time: string): Event[] => Array.from({ length: Math.round(barTicks(time) / TICKS) }, () => ({ rest: true, duration: "q" }));
