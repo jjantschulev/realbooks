@@ -45,3 +45,5 @@ export function chordShapes(symbol: string, parens: Parens, x: number, baseline:
     return shape;
   });
 }
+
+export const chordLabel = (symbol: string) => piecesOf(symbol, { open: false, close: false }).map(({ text }) => text).join("");

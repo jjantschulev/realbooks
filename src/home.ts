@@ -1,4 +1,5 @@
 import { search, type Catalog, type Song } from "./catalog";
+import { hasChart, onCharted } from "./charts";
 import { h, icon } from "./dom";
 import { FILTERS, type Filter } from "./filters";
 import { isFavourite, library, toggleFavourite } from "./library";
@@ -76,6 +77,7 @@ export function home(catalog: Catalog, open: Open) {
     input.focus();
   };
   library.subscribe(render);
+  onCharted(render);
   render();
 
   const element = h(
@@ -125,6 +127,7 @@ function songRow(song: Song, open: Open) {
     "li",
     { className: "row" },
     h("div", { className: "text" }, h("div", { className: "title" }, song.title), h("div", { className: "subtitle" }, kind)),
+    hasChart(song) && h("span", { className: "charted", title: "Clean chart" }, icon("chart")),
     star,
   );
   row.onclick = () => open(song);

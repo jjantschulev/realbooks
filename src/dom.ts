@@ -7,7 +7,9 @@ export function h<K extends keyof HTMLElementTagNameMap>(tag: K, props: Props = 
   return element;
 }
 
-export function icon(name: keyof typeof ICONS) {
+export type IconName = keyof typeof ICONS;
+
+export function icon(name: IconName) {
   const template = document.createElement("template");
   template.innerHTML = ICONS[name];
   return template.content.firstElementChild!;
@@ -30,5 +32,15 @@ const ICONS = {
   spread: svg('<rect x="2.5" y="4" width="8.5" height="16" rx="1.5"/><rect x="13" y="4" width="8.5" height="16" rx="1.5"/>'),
   check: svg('<path d="M5 12.5l4.5 4.5L19 7.5"/>'),
   shuffle: svg('<path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/>'),
+  chart: svg('<path d="M6 3h8.5L19 7.5V21H6z"/><circle cx="10.2" cy="16.2" r="1.7" fill="currentColor"/><path d="M11.9 16.2V10l3.4 1.6"/>'),
+  compare: svg('<rect x="2.5" y="4" width="19" height="16" rx="1.5"/><path d="M12 4v16M5.5 9h3.5M5.5 13h3.5M15 9h3.5M15 13h3.5"/>'),
+  play: svg('<path d="M7 4.5v15l12.5-7.5z"/>', "currentColor"),
+  stop: svg('<rect x="6" y="6" width="12" height="12" rx="2"/>', "currentColor"),
+  analysis: svg('<circle cx="6" cy="17" r="2.6"/><circle cx="18" cy="17" r="2.6"/><circle cx="12" cy="6" r="2.6"/><path d="M8.6 17h6.8M7.3 14.7l3.4-6.4M16.7 14.7l-3.4-6.4"/>'),
+  edit: svg('<path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19z"/><path d="M14.5 6.5l3 3"/>'),
+  trash: svg('<path d="M5 7h14M10 7V4.5h4V7M7 7l1 13h8l1-13"/>'),
+  plus: svg('<path d="M12 5v14M5 12h14"/>'),
+  minus: svg('<path d="M5 12h14"/>'),
+  next: svg('<path d="M9 5l7 7-7 7"/>'),
   retry: svg('<path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/>'),
 };
