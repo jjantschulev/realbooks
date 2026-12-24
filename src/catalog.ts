@@ -6,7 +6,7 @@ import { normalize } from "./search";
 import { styleById, type Style } from "./styles";
 
 export type Scan = { song: Song; book: Book; page: number; end: number };
-export type Song = { slug: string; title: string; names: string[]; scans: Scan[]; style: Style; blues: boolean; rank: number; created?: CreatedSong };
+export type Song = { slug: string; title: string; names: string[]; by: string; credit: string; chart?: "melody" | "chords"; scans: Scan[]; style: Style; blues: boolean; rank: number; created?: CreatedSong };
 export type Catalog = {
   readonly songs: Song[];
   song(slug: string): Song | undefined;
@@ -26,9 +26,9 @@ export async function loadCatalog(): Promise<Catalog> {
 
 function buildCatalog(index: string, details: string): Catalog {
   const songs = new Map<string, Song>(
-    rowsOf(details).map(([slug, title, also, style, blues, rank]) => {
+    rowsOf(details).map(([slug, title, also, by, style, blues, rank, chart]) => {
       const names = [title, ...also.split("|")].filter(Boolean).map(normalize);
-      return [slug, { slug, title, names, scans: [], style: styleById(style)!, blues: blues === "1", rank: Number(rank) }];
+      return [slug, { slug, title, names, by, credit: normalize(by), chart: (chart || undefined) as Song["chart"], scans: [], style: styleById(style)!, blues: blues === "1", rank: Number(rank) }];
     }),
   );
   const byBook = new Map<string, Scan[]>(BOOKS.map((book) => [book.id, []]));
@@ -69,7 +69,7 @@ function createdCatalog(first: number) {
     const now = createdSongs();
     if (JSON.stringify(now) !== JSON.stringify(known)) {
       known = now;
-      songs = now.map((created, at) => ({ slug: created.song, title: created.title, names: [normalize(created.title)], scans: [], style: styleNamed(created.style), blues: false, rank: first + at, created }));
+      songs = now.map((created, at) => ({ slug: created.song, title: created.title, names: [normalize(created.title)], by: created.composer, credit: normalize(created.composer), chart: "melody" as const, scans: [], style: styleNamed(created.style), blues: false, rank: first + at, created }));
     }
     return songs;
   };

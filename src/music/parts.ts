@@ -27,7 +27,7 @@ const oneOf = (parts: Part[], group: Part[]) => parts.find((part) => group.inclu
 const canMeet = (one: Part, two: Part) => one !== two && [one, two].every((part) => part === "b9" || part === "#9");
 export const isAltered = (parts: Part[]) => holds(parts, "3", "b7", ...ALTERATIONS);
 
-function settle(parts: Part[]): Part[] {
+export function settle(parts: Part[]): Part[] {
   const third = oneOf(parts, THIRDS) ?? "3";
   const seventh = oneOf(parts, SEVENTHS) ?? (parts.includes("13") ? "6" : undefined);
   const fifth = isAltered([third, ...parts]) ? undefined : (oneOf(parts, FIFTHS) ?? "5");

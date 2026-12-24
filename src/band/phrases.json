@@ -166,6 +166,7 @@
   ]
  },
  "waltz": {
+  "beats": 3,
   "time": [
    {"id": "WT01", "out": 0.0, "energy": 0.3, "max": 320, "bars": ["ride@1:.78 kick@1:.24 ride@2:.85 chick@2:.78 ride@2.5:.50 ride@3:.80"]},
    {"id": "WT02", "out": 0.05, "energy": 0.3, "max": 320, "bars": ["ride@1:.78 kick@1:.24 ride@2:.84 chick@2:.72 ride@3:.80 chick@3:.58"]},
@@ -352,6 +353,178 @@
    {"id": "EF04", "out": 0.45, "energy": 0.4, "max": 300, "bars": ["ghost@3:.20 ghost@3.2:.24 ghost@3.4:.28 ghost@3.6:.32 ghost@3.8:.36 crash@4.5:.34"]},
    {"id": "EF05", "out": 0.6, "energy": 0.55, "max": 185, "bars": ["snare@2.5:.32 high@3:.34 high@3.5:.32 floor@4:.40 high@4.25:.34 floor@4.75:.42"]},
    {"id": "EF06", "out": 0.75, "energy": 0.65, "max": 320, "bars": ["snare@1.5:.34 high@2.25:.36 floor@3:.42 snare@3.75:.36 high@4.5:.40", "floor@1.25:.42 snare@2:.38 crash@2.75:.40 kick@2.75:.42"]}
+  ]
+ },
+ "rock": {
+  "time": [
+   {"id": "RG01", "out": 0, "energy": 0.35, "max": 320, "bars": ["hat@1:0.62 kick@1:0.58 hat@1.5:0.44 hat@2:0.62 snare@2:0.62 hat@2.5:0.44 hat@3:0.62 kick@3:0.58 hat@3.5:0.44 hat@4:0.62 snare@4:0.62 hat@4.5:0.44"]},
+   {"id": "RG02", "out": 0.05, "energy": 0.45, "max": 320, "bars": ["hat@1:0.62 kick@1:0.58 hat@1.5:0.44 hat@2:0.62 snare@2:0.62 hat@2.5:0.44 kick@2.5:0.58 hat@3:0.62 kick@3:0.58 hat@3.5:0.44 hat@4:0.62 snare@4:0.62 hat@4.5:0.44"]},
+   {"id": "RG03", "out": 0.1, "energy": 0.45, "max": 320, "bars": ["hat@1:0.62 kick@1:0.58 hat@1.5:0.44 hat@2:0.62 snare@2:0.62 hat@2.5:0.44 hat@3:0.62 kick@3:0.58 hat@3.5:0.44 kick@3.5:0.58 hat@4:0.62 snare@4:0.62 hat@4.5:0.44"]},
+   {"id": "RG04", "out": 0, "energy": 0.15, "max": 320, "bars": ["hat@1:0.56 kick@1:0.50 hat@2:0.56 snare@2:0.54 hat@3:0.56 kick@3:0.50 hat@4:0.56 snare@4:0.54"]},
+   {"id": "RG05", "out": 0.2, "energy": 0.6, "max": 150, "bars": ["hat@1:0.68 kick@1:0.58 hat@1.5:0.46 kick@1.75:0.58 hat@2:0.68 snare@2:0.66 hat@2.5:0.46 ghost@2.75:0.34 hat@3:0.68 kick@3:0.58 hat@3.5:0.46 kick@3.5:0.58 hat@4:0.68 snare@4:0.66 hat@4.5:0.46"]},
+   {"id": "RG06", "out": 0.1, "energy": 0.75, "max": 320, "bars": ["ride@1:0.64 kick@1:0.62 ride@1.5:0.44 ride@2:0.64 chick@2:0.50 snare@2:0.68 ride@2.5:0.44 ride@3:0.64 kick@3:0.62 ride@3.5:0.44 kick@3.5:0.62 ride@4:0.64 chick@4:0.50 snare@4:0.68 ride@4.5:0.44"]},
+   {"id": "RG07", "out": 0.25, "energy": 0.7, "max": 320, "bars": ["ride@1:0.64 kick@1:0.62 ride@1.5:0.44 ride@2:0.64 chick@2:0.50 snare@2:0.68 ride@2.5:0.44 kick@2.5:0.62 ride@3:0.64 ride@3.5:0.44 kick@3.5:0.62 ride@4:0.64 chick@4:0.50 snare@4:0.68 ride@4.5:0.44"]},
+   {"id": "RG08", "out": 0.35, "energy": 0.6, "max": 320, "bars": ["hat@1:0.62 kick@1:0.58 hat@1.5:0.44 hat@2:0.62 snare@2:0.62 hat@2.5:0.44 kick@2.5:0.58 hat@3:0.62 kick@3:0.58 hat@3.5:0.44 hat@4:0.62 snare@4:0.62 hat@4.5:0.44", "hat@1:0.62 kick@1:0.58 hat@1.5:0.44 hat@2:0.62 snare@2:0.62 hat@2.5:0.44 kick@2.5:0.58 hat@3:0.62 hat@3.5:0.44 kick@3.5:0.58 hat@4:0.62 snare@4:0.62 open@4.5:0.52"]},
+   {"id": "RG09", "out": 0.5, "energy": 0.55, "max": 140, "bars": ["hat@1:0.62 kick@1:0.58 hat@1.5:0.44 hat@2:0.62 snare@2:0.62 ghost@2.25:0.34 hat@2.5:0.44 kick@2.75:0.58 hat@3:0.62 ghost@3.25:0.34 hat@3.5:0.44 kick@3.5:0.58 hat@4:0.62 snare@4:0.62 hat@4.5:0.44 ghost@4.75:0.34"]}
+  ],
+  "fills": [
+   {"id": "RF01", "out": 0, "energy": 0.2, "max": 320, "bars": ["snare@4.5:0.48"]},
+   {"id": "RF02", "out": 0.05, "energy": 0.35, "max": 320, "bars": ["snare@4:0.52 snare@4.5:0.56"]},
+   {"id": "RF03", "out": 0.1, "energy": 0.5, "max": 150, "bars": ["snare@4:0.54 snare@4.25:0.42 snare@4.5:0.54 snare@4.75:0.42"]},
+   {"id": "RF04", "out": 0.15, "energy": 0.6, "max": 150, "bars": ["snare@4:0.52 snare@4.25:0.52 high@4.5:0.52 floor@4.75:0.56"]},
+   {"id": "RF05", "out": 0.2, "energy": 0.6, "max": 320, "bars": ["snare@3:0.54 high@3.5:0.50 high@4:0.52 floor@4.5:0.56"]},
+   {"id": "RF06", "out": 0.25, "energy": 0.75, "max": 150, "bars": ["snare@3:0.50 snare@3.25:0.50 snare@3.5:0.50 snare@3.75:0.50 high@4:0.54 high@4.25:0.54 floor@4.5:0.58 floor@4.75:0.58"]},
+   {"id": "RF07", "out": 0.4, "energy": 0.7, "max": 170, "bars": ["snare@3:0.52 kick@3.5:0.58 high@3.75:0.48 floor@4:0.54 kick@4.5:0.58 snare@4.75:0.50"]},
+   {"id": "RF08", "out": 0.5, "energy": 0.85, "max": 150, "bars": ["snare@2.75:0.50 snare@3:0.50 kick@3.25:0.58 snare@3.5:0.50 high@3.75:0.54 high@4:0.54 kick@4.25:0.58 floor@4.5:0.58 floor@4.75:0.58"]}
+  ]
+ },
+ "pop-ballad": {
+  "time": [
+   {"id": "LG01", "out": 0, "energy": 0.1, "max": 320, "bars": ["hat@1:0.42 kick@1:0.42 hat@2:0.42 cross@2:0.50 hat@3:0.42 kick@3:0.42 hat@4:0.42 cross@4:0.50"]},
+   {"id": "LG02", "out": 0, "energy": 0.25, "max": 320, "bars": ["hat@1:0.46 kick@1:0.46 hat@1.5:0.32 hat@2:0.46 cross@2:0.54 hat@2.5:0.32 hat@3:0.46 kick@3:0.46 hat@3.5:0.32 hat@4:0.46 cross@4:0.54 hat@4.5:0.32"]},
+   {"id": "LG03", "out": 0.1, "energy": 0.35, "max": 320, "bars": ["hat@1:0.48 kick@1:0.46 hat@1.5:0.34 hat@2:0.48 cross@2:0.56 hat@2.5:0.34 kick@2.5:0.46 hat@3:0.48 kick@3:0.46 hat@3.5:0.34 hat@4:0.48 cross@4:0.56 hat@4.5:0.34"]},
+   {"id": "LG04", "out": 0.15, "energy": 0.45, "max": 320, "bars": ["hat@1:0.52 kick@1:0.50 hat@1.5:0.36 hat@2:0.52 snare@2:0.52 hat@2.5:0.36 hat@3:0.52 kick@3:0.50 hat@3.5:0.36 kick@3.5:0.50 hat@4:0.52 snare@4:0.52 hat@4.5:0.36"]},
+   {"id": "LG05", "out": 0.25, "energy": 0.55, "max": 95, "bars": ["hat@1:0.50 kick@1:0.50 hat@1.25:0.30 hat@1.5:0.30 hat@1.75:0.30 hat@2:0.50 snare@2:0.54 hat@2.25:0.30 hat@2.5:0.30 hat@2.75:0.30 kick@2.75:0.50 hat@3:0.50 kick@3:0.50 hat@3.25:0.30 hat@3.5:0.30 hat@3.75:0.30 hat@4:0.50 snare@4:0.54 hat@4.25:0.30 hat@4.5:0.30 hat@4.75:0.30"]},
+   {"id": "LG06", "out": 0.2, "energy": 0.75, "max": 320, "bars": ["ride@1:0.56 kick@1:0.54 ride@1.5:0.38 ride@2:0.56 chick@2:0.46 snare@2:0.58 ride@2.5:0.38 kick@2.5:0.54 ride@3:0.56 kick@3:0.54 ride@3.5:0.38 ride@4:0.56 chick@4:0.46 snare@4:0.58 ride@4.5:0.38"]},
+   {"id": "LG07", "out": 0.4, "energy": 0.4, "max": 110, "bars": ["hat@1:0.48 kick@1:0.46 hat@1.5:0.34 kick@1.75:0.46 hat@2:0.48 cross@2:0.54 hat@2.5:0.34 hat@3:0.48 kick@3:0.46 hat@3.5:0.34 ghost@3.75:0.28 hat@4:0.48 cross@4:0.54 hat@4.5:0.34"]}
+  ],
+  "fills": [
+   {"id": "LF01", "out": 0, "energy": 0.1, "max": 320, "bars": ["kick@4.5:0.42"]},
+   {"id": "LF02", "out": 0.05, "energy": 0.2, "max": 320, "bars": ["cross@4.5:0.44"]},
+   {"id": "LF03", "out": 0.1, "energy": 0.3, "max": 320, "bars": ["high@4:0.38 floor@4.5:0.42"]},
+   {"id": "LF04", "out": 0.15, "energy": 0.4, "max": 130, "bars": ["ghost@4:0.36 ghost@4.25:0.36 snare@4.5:0.42 floor@4.75:0.44"]},
+   {"id": "LF05", "out": 0.25, "energy": 0.55, "max": 130, "bars": ["snare@3.5:0.40 high@3.75:0.42 high@4:0.42 floor@4.5:0.48"]},
+   {"id": "LF06", "out": 0.4, "energy": 0.7, "max": 110, "bars": ["snare@3:0.42 snare@3.25:0.42 high@3.5:0.46 high@3.75:0.46 floor@4:0.52 floor@4.5:0.52"]}
+  ]
+ },
+ "soul": {
+  "time": [
+   {"id": "OG01", "out": 0, "energy": 0.3, "max": 320, "bars": ["hat@1:0.60 kick@1:0.52 hat@1.5:0.42 hat@2:0.60 snare@2:0.58 hat@2.5:0.42 hat@3:0.60 kick@3:0.52 hat@3.5:0.42 hat@4:0.60 snare@4:0.58 hat@4.5:0.42"]},
+   {"id": "OG02", "out": 0.05, "energy": 0.45, "max": 320, "bars": ["hat@1:0.62 kick@1:0.54 hat@1.5:0.44 hat@2:0.62 snare@2:0.60 hat@2.5:0.44 kick@2.5:0.54 hat@3:0.62 kick@3:0.54 hat@3.5:0.44 hat@4:0.62 snare@4:0.60 hat@4.5:0.44"]},
+   {"id": "OG03", "out": 0.1, "energy": 0.6, "max": 320, "bars": ["hat@1:0.62 kick@1:0.54 snare@1:0.54 hat@1.5:0.44 hat@2:0.62 snare@2:0.54 hat@2.5:0.44 kick@2.5:0.54 hat@3:0.62 snare@3:0.54 hat@3.5:0.44 kick@3.5:0.54 hat@4:0.62 snare@4:0.54 hat@4.5:0.44"]},
+   {"id": "OG04", "out": 0.2, "energy": 0.45, "max": 140, "bars": ["hat@1:0.60 kick@1:0.54 hat@1.5:0.42 hat@2:0.60 snare@2:0.60 ghost@2.25:0.34 hat@2.5:0.42 kick@2.75:0.54 hat@3:0.60 kick@3:0.54 hat@3.5:0.42 ghost@3.75:0.34 hat@4:0.60 snare@4:0.60 hat@4.5:0.42"]},
+   {"id": "OG05", "out": 0.3, "energy": 0.55, "max": 130, "bars": ["hat@1:0.60 kick@1:0.54 hat@1.5:0.42 kick@1.75:0.54 hat@2:0.60 snare@2:0.60 hat@2.5:0.42 kick@2.75:0.54 hat@3:0.60 ghost@3.25:0.34 hat@3.5:0.42 kick@3.5:0.54 hat@4:0.60 snare@4:0.60 hat@4.5:0.42 ghost@4.75:0.34"]},
+   {"id": "OG06", "out": 0.15, "energy": 0.15, "max": 320, "bars": ["hat@1:0.50 kick@1:0.44 hat@1.5:0.34 hat@2:0.50 cross@2:0.54 hat@2.5:0.34 hat@3:0.50 kick@3:0.44 hat@3.5:0.34 hat@4:0.50 cross@4:0.54 hat@4.5:0.34"]},
+   {"id": "OG07", "out": 0.45, "energy": 0.6, "max": 130, "bars": ["hat@1:0.62 kick@1:0.54 hat@1.5:0.44 hat@2:0.62 snare@2:0.60 ghost@2.25:0.34 hat@2.5:0.44 kick@2.75:0.54 hat@3:0.62 ghost@3.25:0.34 hat@3.5:0.44 hat@4:0.62 snare@4:0.60 hat@4.5:0.44", "hat@1:0.62 kick@1:0.54 hat@1.5:0.44 kick@1.75:0.54 hat@2:0.62 snare@2:0.60 hat@2.5:0.44 ghost@2.75:0.34 hat@3:0.62 hat@3.5:0.44 kick@3.5:0.54 hat@4:0.62 snare@4:0.60 open@4.5:0.46"]}
+  ],
+  "fills": [
+   {"id": "OF01", "out": 0, "energy": 0.2, "max": 320, "bars": ["snare@4.5:0.48"]},
+   {"id": "OF02", "out": 0.05, "energy": 0.35, "max": 320, "bars": ["snare@4:0.52 snare@4.5:0.56"]},
+   {"id": "OF03", "out": 0.1, "energy": 0.5, "max": 150, "bars": ["snare@4:0.54 snare@4.25:0.42 snare@4.5:0.54 snare@4.75:0.42"]},
+   {"id": "OF04", "out": 0.15, "energy": 0.6, "max": 150, "bars": ["snare@4:0.52 snare@4.25:0.52 high@4.5:0.52 floor@4.75:0.56"]},
+   {"id": "OF05", "out": 0.2, "energy": 0.6, "max": 320, "bars": ["snare@3:0.54 high@3.5:0.50 high@4:0.52 floor@4.5:0.56"]},
+   {"id": "OF06", "out": 0.25, "energy": 0.75, "max": 150, "bars": ["snare@3:0.50 snare@3.25:0.50 snare@3.5:0.50 snare@3.75:0.50 high@4:0.54 high@4.25:0.54 floor@4.5:0.58 floor@4.75:0.58"]},
+   {"id": "OF07", "out": 0.4, "energy": 0.7, "max": 170, "bars": ["snare@3:0.52 kick@3.5:0.58 high@3.75:0.48 floor@4:0.54 kick@4.5:0.58 snare@4.75:0.50"]},
+   {"id": "OF08", "out": 0.5, "energy": 0.85, "max": 150, "bars": ["snare@2.75:0.50 snare@3:0.50 kick@3.25:0.58 snare@3.5:0.50 high@3.75:0.54 high@4:0.54 kick@4.25:0.58 floor@4.5:0.58 floor@4.75:0.58"]}
+  ]
+ },
+ "shuffle": {
+  "time": [
+   {"id": "SG01", "out": 0, "energy": 0.3, "max": 320, "bars": ["hat@1:0.62 kick@1:0.50 hat@1.67:0.44 hat@2:0.62 snare@2:0.60 hat@2.67:0.44 hat@3:0.62 kick@3:0.50 hat@3.67:0.44 hat@4:0.62 snare@4:0.60 hat@4.67:0.44"]},
+   {"id": "SG02", "out": 0.05, "energy": 0.45, "max": 320, "bars": ["hat@1:0.62 kick@1:0.52 hat@1.67:0.44 hat@2:0.62 snare@2:0.62 hat@2.67:0.44 kick@2.67:0.52 hat@3:0.62 kick@3:0.52 hat@3.67:0.44 hat@4:0.62 snare@4:0.62 hat@4.67:0.44"]},
+   {"id": "SG03", "out": 0.1, "energy": 0.6, "max": 190, "bars": ["hat@1:0.62 kick@1:0.42 hat@1.67:0.44 ghost@1.67:0.32 hat@2:0.62 kick@2:0.42 snare@2:0.64 hat@2.67:0.44 ghost@2.67:0.32 hat@3:0.62 kick@3:0.42 hat@3.67:0.44 ghost@3.67:0.32 hat@4:0.62 kick@4:0.42 snare@4:0.64 hat@4.67:0.44 ghost@4.67:0.32"]},
+   {"id": "SG04", "out": 0.1, "energy": 0.7, "max": 320, "bars": ["ride@1:0.64 kick@1:0.54 ride@1.67:0.46 ride@2:0.64 chick@2:0.50 snare@2:0.64 ride@2.67:0.46 ride@3:0.64 kick@3:0.54 ride@3.67:0.46 kick@3.67:0.54 ride@4:0.64 chick@4:0.50 snare@4:0.64 ride@4.67:0.46"]},
+   {"id": "SG05", "out": 0, "energy": 0.1, "max": 320, "bars": ["hat@1:0.52 kick@1:0.42 hat@2:0.52 cross@2:0.52 hat@3:0.52 kick@3:0.42 hat@4:0.52 cross@4:0.52"]},
+   {"id": "SG06", "out": 0.3, "energy": 0.5, "max": 220, "bars": ["hat@1:0.62 kick@1:0.52 hat@1.67:0.44 kick@1.67:0.52 hat@2:0.62 snare@2:0.62 hat@2.67:0.44 hat@3:0.62 hat@3.67:0.44 kick@3.67:0.52 hat@4:0.62 snare@4:0.62 hat@4.67:0.44 ghost@4.67:0.32"]}
+  ],
+  "fills": [
+   {"id": "SF01", "out": 0, "energy": 0.15, "max": 320, "bars": ["kick@4.67:0.44"]},
+   {"id": "SF02", "out": 0.05, "energy": 0.3, "max": 320, "bars": ["snare@4:0.48 snare@4.67:0.48"]},
+   {"id": "SF03", "out": 0.1, "energy": 0.45, "max": 260, "bars": ["snare@4:0.48 ghost@4.33:0.40 snare@4.67:0.52"]},
+   {"id": "SF04", "out": 0.15, "energy": 0.55, "max": 260, "bars": ["snare@4:0.50 high@4.33:0.50 floor@4.67:0.54"]},
+   {"id": "SF05", "out": 0.25, "energy": 0.7, "max": 220, "bars": ["snare@3:0.46 snare@3.33:0.46 high@3.67:0.50 high@4:0.50 floor@4.33:0.55 floor@4.67:0.55"]},
+   {"id": "SF06", "out": 0.4, "energy": 0.75, "max": 200, "bars": ["snare@3:0.50 kick@3.67:0.58 high@4:0.52 floor@4.33:0.52 kick@4.67:0.58"]}
+  ]
+ },
+ "country": {
+  "time": [
+   {"id": "CG01", "out": 0, "energy": 0.2, "max": 320, "bars": ["hat@1:0.48 kick@1:0.50 hat@1.5:0.34 hat@2:0.48 cross@2:0.56 hat@2.5:0.34 hat@3:0.48 kick@3:0.50 hat@3.5:0.34 hat@4:0.48 cross@4:0.56 hat@4.5:0.34"]},
+   {"id": "CG02", "out": 0, "energy": 0.35, "max": 320, "bars": ["kick@1:0.52 ghost@1.5:0.32 chick@2:0.56 snare@2:0.50 ghost@2.5:0.32 kick@3:0.52 ghost@3.5:0.32 chick@4:0.56 snare@4:0.50 ghost@4.5:0.32"]},
+   {"id": "CG03", "out": 0.1, "energy": 0.55, "max": 320, "bars": ["kick@1:0.54 ghost@1:0.32 ghost@1.5:0.32 snare@2:0.56 chick@2:0.56 ghost@2.5:0.32 kick@3:0.54 ghost@3:0.32 ghost@3.5:0.32 snare@4:0.56 chick@4:0.56 ghost@4.5:0.32"]},
+   {"id": "CG04", "out": 0.2, "energy": 0.6, "max": 130, "bars": ["kick@1:0.54 ghost@1:0.30 ghost@1.5:0.30 ghost@1.75:0.30 snare@2:0.54 chick@2:0.56 ghost@2.5:0.30 ghost@2.75:0.30 kick@3:0.54 ghost@3:0.30 ghost@3.5:0.30 ghost@3.75:0.30 snare@4:0.54 chick@4:0.56 ghost@4.5:0.30 ghost@4.75:0.30"]},
+   {"id": "CG05", "out": 0.15, "energy": 0.45, "max": 320, "bars": ["hat@1:0.56 kick@1:0.52 hat@1.5:0.40 hat@2:0.56 snare@2:0.56 hat@2.5:0.40 kick@2.5:0.52 hat@3:0.56 kick@3:0.52 hat@3.5:0.40 hat@4:0.56 snare@4:0.56 hat@4.5:0.40"]},
+   {"id": "CG06", "out": 0.2, "energy": 0.75, "max": 320, "bars": ["ride@1:0.60 kick@1:0.54 ride@1.5:0.42 ride@2:0.60 chick@2:0.52 snare@2:0.60 ride@2.5:0.42 ride@3:0.60 kick@3:0.54 ride@3.5:0.42 kick@3.5:0.54 ride@4:0.60 chick@4:0.52 snare@4:0.60 ride@4.5:0.42"]}
+  ],
+  "fills": [
+   {"id": "CF01", "out": 0, "energy": 0.2, "max": 320, "bars": ["snare@4.5:0.48"]},
+   {"id": "CF02", "out": 0.05, "energy": 0.35, "max": 320, "bars": ["snare@4:0.52 snare@4.5:0.56"]},
+   {"id": "CF03", "out": 0.1, "energy": 0.5, "max": 150, "bars": ["snare@4:0.54 snare@4.25:0.42 snare@4.5:0.54 snare@4.75:0.42"]},
+   {"id": "CF04", "out": 0.15, "energy": 0.6, "max": 150, "bars": ["snare@4:0.52 snare@4.25:0.52 high@4.5:0.52 floor@4.75:0.56"]},
+   {"id": "CF05", "out": 0.2, "energy": 0.6, "max": 320, "bars": ["snare@3:0.54 high@3.5:0.50 high@4:0.52 floor@4.5:0.56"]},
+   {"id": "CF06", "out": 0.35, "energy": 0.7, "max": 320, "bars": ["ghost@3:0.42 ghost@3.5:0.42 snare@4:0.54 kick@4:0.50 snare@4.5:0.54"]}
+  ]
+ },
+ "reggae": {
+  "time": [
+   {"id": "EG01", "out": 0, "energy": 0.2, "max": 320, "bars": ["hat@1.5:0.50 hat@2.5:0.50 kick@3:0.60 cross@3:0.58 hat@3.5:0.50 hat@4.5:0.50"]},
+   {"id": "EG02", "out": 0.05, "energy": 0.35, "max": 320, "bars": ["hat@1:0.40 hat@1.5:0.54 hat@2:0.40 hat@2.5:0.54 hat@3:0.40 kick@3:0.62 cross@3:0.60 hat@3.5:0.54 hat@4:0.40 hat@4.5:0.54"]},
+   {"id": "EG03", "out": 0.1, "energy": 0.5, "max": 320, "bars": ["hat@1:0.42 kick@1:0.56 hat@1.5:0.54 hat@2:0.42 hat@2.5:0.54 hat@3:0.42 kick@3:0.56 cross@3:0.60 hat@3.5:0.54 hat@4:0.42 hat@4.5:0.54"]},
+   {"id": "EG04", "out": 0.1, "energy": 0.7, "max": 320, "bars": ["hat@1:0.44 kick@1:0.54 hat@1.5:0.54 hat@2:0.44 kick@2:0.54 hat@2.5:0.54 hat@3:0.44 kick@3:0.54 cross@3:0.62 hat@3.5:0.54 hat@4:0.44 kick@4:0.54 hat@4.5:0.54"]},
+   {"id": "EG05", "out": 0.3, "energy": 0.45, "max": 110, "bars": ["hat@1:0.42 hat@1.5:0.54 hat@2:0.42 hat@2.5:0.54 hat@3:0.42 kick@3:0.62 cross@3:0.56 hat@3.5:0.54 hat@4:0.42 hat@4.5:0.54 cross@4.75:0.56"]},
+   {"id": "EG06", "out": 0.4, "energy": 0.55, "max": 320, "bars": ["hat@1:0.42 hat@1.5:0.54 cross@1.5:0.44 hat@2:0.42 hat@2.5:0.54 hat@3:0.42 kick@3:0.62 snare@3:0.56 hat@3.5:0.54 hat@4:0.42 open@4.5:0.46"]}
+  ],
+  "fills": [
+   {"id": "EF01", "out": 0, "energy": 0.2, "max": 320, "bars": ["snare@4.5:0.50"]},
+   {"id": "EF02", "out": 0.1, "energy": 0.4, "max": 320, "bars": ["high@4:0.48 floor@4.5:0.52"]},
+   {"id": "EF03", "out": 0.2, "energy": 0.55, "max": 130, "bars": ["snare@4:0.50 snare@4.25:0.50 high@4.5:0.50 kick@4.75:0.58"]},
+   {"id": "EF04", "out": 0.3, "energy": 0.6, "max": 260, "bars": ["snare@3.67:0.50 snare@4:0.50 high@4.33:0.50 floor@4.67:0.54"]},
+   {"id": "EF05", "out": 0.45, "energy": 0.75, "max": 130, "bars": ["snare@3.5:0.54 high@3.75:0.50 high@4.25:0.50 floor@4.5:0.54 floor@4.75:0.54"]}
+  ]
+ },
+ "disco": {
+  "time": [
+   {"id": "DG01", "out": 0, "energy": 0.25, "max": 320, "bars": ["hat@1:0.52 kick@1:0.54 hat@1.5:0.50 hat@2:0.52 kick@2:0.54 snare@2:0.54 hat@2.5:0.50 hat@3:0.52 kick@3:0.54 hat@3.5:0.50 hat@4:0.52 kick@4:0.54 snare@4:0.54 hat@4.5:0.50"]},
+   {"id": "DG02", "out": 0, "energy": 0.5, "max": 320, "bars": ["hat@1:0.52 kick@1:0.58 open@1.5:0.50 hat@2:0.52 kick@2:0.58 snare@2:0.60 open@2.5:0.50 hat@3:0.52 kick@3:0.58 open@3.5:0.50 hat@4:0.52 kick@4:0.58 snare@4:0.60 open@4.5:0.50"]},
+   {"id": "DG03", "out": 0.2, "energy": 0.65, "max": 135, "bars": ["hat@1:0.54 kick@1:0.58 hat@1.25:0.36 open@1.5:0.48 hat@1.75:0.36 hat@2:0.54 kick@2:0.58 snare@2:0.60 hat@2.25:0.36 open@2.5:0.48 hat@2.75:0.36 hat@3:0.54 kick@3:0.58 hat@3.25:0.36 open@3.5:0.48 hat@3.75:0.36 hat@4:0.54 kick@4:0.58 snare@4:0.60 hat@4.25:0.36 open@4.5:0.48 hat@4.75:0.36"]},
+   {"id": "DG04", "out": 0.3, "energy": 0.6, "max": 135, "bars": ["hat@1:0.52 kick@1:0.58 open@1.5:0.50 hat@2:0.52 kick@2:0.58 snare@2:0.60 open@2.5:0.50 ghost@2.75:0.34 hat@3:0.52 kick@3:0.58 open@3.5:0.50 hat@4:0.52 kick@4:0.58 snare@4:0.60 open@4.5:0.50 ghost@4.75:0.34"]},
+   {"id": "DG05", "out": 0.1, "energy": 0.1, "max": 320, "bars": ["hat@1:0.44 kick@1:0.46 hat@1.5:0.40 hat@2:0.44 kick@2:0.46 cross@2:0.50 hat@2.5:0.40 hat@3:0.44 kick@3:0.46 hat@3.5:0.40 hat@4:0.44 kick@4:0.46 cross@4:0.50 hat@4.5:0.40"]},
+   {"id": "DG06", "out": 0.4, "energy": 0.75, "max": 320, "bars": ["ride@1:0.50 kick@1:0.60 ride@1.5:0.60 chick@1.5:0.50 ride@2:0.50 kick@2:0.60 snare@2:0.62 ride@2.5:0.60 chick@2.5:0.50 ride@3:0.50 kick@3:0.60 ride@3.5:0.60 chick@3.5:0.50 ride@4:0.50 kick@4:0.60 snare@4:0.62 ride@4.5:0.60 chick@4.5:0.50"]}
+  ],
+  "fills": [
+   {"id": "DF01", "out": 0, "energy": 0.2, "max": 320, "bars": ["snare@4.5:0.48"]},
+   {"id": "DF02", "out": 0.05, "energy": 0.35, "max": 320, "bars": ["snare@4:0.52 snare@4.5:0.56"]},
+   {"id": "DF03", "out": 0.1, "energy": 0.5, "max": 150, "bars": ["snare@4:0.54 snare@4.25:0.42 snare@4.5:0.54 snare@4.75:0.42"]},
+   {"id": "DF04", "out": 0.15, "energy": 0.6, "max": 150, "bars": ["snare@4:0.52 snare@4.25:0.52 high@4.5:0.52 floor@4.75:0.56"]},
+   {"id": "DF05", "out": 0.2, "energy": 0.6, "max": 320, "bars": ["snare@3:0.54 high@3.5:0.50 high@4:0.52 floor@4.5:0.56"]},
+   {"id": "DF06", "out": 0.25, "energy": 0.75, "max": 150, "bars": ["snare@3:0.50 snare@3.25:0.50 snare@3.5:0.50 snare@3.75:0.50 high@4:0.54 high@4.25:0.54 floor@4.5:0.58 floor@4.75:0.58"]},
+   {"id": "DF07", "out": 0.4, "energy": 0.7, "max": 170, "bars": ["snare@3:0.52 kick@3.5:0.58 high@3.75:0.48 floor@4:0.54 kick@4.5:0.58 snare@4.75:0.50"]},
+   {"id": "DF08", "out": 0.5, "energy": 0.85, "max": 150, "bars": ["snare@2.75:0.50 snare@3:0.50 kick@3.25:0.58 snare@3.5:0.50 high@3.75:0.54 high@4:0.54 kick@4.25:0.58 floor@4.5:0.58 floor@4.75:0.58"]}
+  ]
+ },
+ "twelve": {
+  "time": [
+   {"id": "TG01", "out": 0, "energy": 0.2, "max": 320, "bars": ["hat@1:0.50 kick@1:0.46 hat@1.33:0.34 hat@1.67:0.34 hat@2:0.50 cross@2:0.54 hat@2.33:0.34 hat@2.67:0.34 hat@3:0.50 kick@3:0.46 hat@3.33:0.34 hat@3.67:0.34 hat@4:0.50 cross@4:0.54 hat@4.33:0.34 hat@4.67:0.34"]},
+   {"id": "TG02", "out": 0, "energy": 0.35, "max": 320, "bars": ["hat@1:0.54 kick@1:0.50 hat@1.33:0.36 hat@1.67:0.36 hat@2:0.54 snare@2:0.56 hat@2.33:0.36 hat@2.67:0.36 hat@3:0.54 kick@3:0.50 hat@3.33:0.36 hat@3.67:0.36 hat@4:0.54 snare@4:0.56 hat@4.33:0.36 hat@4.67:0.36"]},
+   {"id": "TG03", "out": 0.1, "energy": 0.5, "max": 320, "bars": ["hat@1:0.56 kick@1:0.52 hat@1.33:0.38 hat@1.67:0.38 hat@2:0.56 snare@2:0.58 hat@2.33:0.38 hat@2.67:0.38 kick@2.67:0.52 hat@3:0.56 kick@3:0.52 hat@3.33:0.38 hat@3.67:0.38 hat@4:0.56 snare@4:0.58 hat@4.33:0.38 hat@4.67:0.38"]},
+   {"id": "TG04", "out": 0.1, "energy": 0.7, "max": 320, "bars": ["ride@1:0.58 kick@1:0.54 ride@1.33:0.40 ride@1.67:0.40 ride@2:0.58 chick@2:0.50 snare@2:0.62 ride@2.33:0.40 ride@2.67:0.40 kick@2.67:0.54 ride@3:0.58 kick@3:0.54 ride@3.33:0.40 ride@3.67:0.40 ride@4:0.58 chick@4:0.50 snare@4:0.62 ride@4.33:0.40 ride@4.67:0.40"]},
+   {"id": "TG05", "out": 0.3, "energy": 0.55, "max": 320, "bars": ["hat@1:0.56 kick@1:0.52 hat@1.33:0.38 hat@1.67:0.38 kick@1.67:0.52 hat@2:0.56 snare@2:0.58 hat@2.33:0.38 hat@2.67:0.38 hat@3:0.56 kick@3:0.52 hat@3.33:0.38 hat@3.67:0.38 kick@3.67:0.52 hat@4:0.56 snare@4:0.58 hat@4.33:0.38 hat@4.67:0.38"]},
+   {"id": "TG06", "out": 0.4, "energy": 0.5, "max": 320, "bars": ["hat@1:0.54 kick@1:0.52 hat@1.33:0.36 hat@1.67:0.36 hat@2:0.54 snare@2:0.58 hat@2.33:0.36 hat@2.67:0.36 kick@2.67:0.52 hat@3:0.54 kick@3:0.52 hat@3.33:0.36 hat@3.67:0.36 hat@4:0.54 snare@4:0.58 hat@4.33:0.36 hat@4.67:0.36", "hat@1:0.54 kick@1:0.52 hat@1.33:0.36 hat@1.67:0.36 hat@2:0.54 snare@2:0.58 hat@2.33:0.36 ghost@2.33:0.30 hat@2.67:0.36 hat@3:0.54 kick@3:0.52 hat@3.33:0.36 hat@3.67:0.36 kick@3.67:0.52 hat@4:0.54 snare@4:0.58 hat@4.33:0.36 open@4.67:0.46"]}
+  ],
+  "fills": [
+   {"id": "TF01", "out": 0, "energy": 0.15, "max": 320, "bars": ["kick@4.67:0.44"]},
+   {"id": "TF02", "out": 0.05, "energy": 0.3, "max": 320, "bars": ["snare@4:0.48 snare@4.67:0.48"]},
+   {"id": "TF03", "out": 0.1, "energy": 0.45, "max": 260, "bars": ["snare@4:0.48 ghost@4.33:0.40 snare@4.67:0.52"]},
+   {"id": "TF04", "out": 0.15, "energy": 0.55, "max": 260, "bars": ["snare@4:0.50 high@4.33:0.50 floor@4.67:0.54"]},
+   {"id": "TF05", "out": 0.25, "energy": 0.7, "max": 220, "bars": ["snare@3:0.46 snare@3.33:0.46 high@3.67:0.50 high@4:0.50 floor@4.33:0.55 floor@4.67:0.55"]},
+   {"id": "TF06", "out": 0.4, "energy": 0.75, "max": 200, "bars": ["snare@3:0.50 kick@3.67:0.58 high@4:0.52 floor@4.33:0.52 kick@4.67:0.58"]}
+  ]
+ },
+ "even-waltz": {
+  "beats": 3,
+  "time": [
+   {"id": "VG01", "out": 0, "energy": 0.15, "max": 320, "bars": ["hat@1:0.46 kick@1:0.46 hat@2:0.46 cross@2:0.44 hat@3:0.46 cross@3:0.44"]},
+   {"id": "VG02", "out": 0, "energy": 0.35, "max": 320, "bars": ["hat@1:0.52 kick@1:0.52 hat@1.5:0.36 hat@2:0.52 hat@2.5:0.36 hat@3:0.52 snare@3:0.50 hat@3.5:0.36"]},
+   {"id": "VG03", "out": 0.1, "energy": 0.5, "max": 320, "bars": ["hat@1:0.54 kick@1:0.54 hat@1.5:0.38 hat@2:0.54 snare@2:0.44 hat@2.5:0.38 hat@3:0.54 snare@3:0.44 hat@3.5:0.38"]},
+   {"id": "VG04", "out": 0.15, "energy": 0.7, "max": 320, "bars": ["ride@1:0.58 kick@1:0.54 ride@1.5:0.40 ride@2:0.58 chick@2:0.48 ride@2.5:0.40 kick@2.5:0.54 ride@3:0.58 chick@3:0.48 snare@3:0.56 ride@3.5:0.40"]},
+   {"id": "VG05", "out": 0.3, "energy": 0.5, "max": 320, "bars": ["hat@1:0.52 kick@1:0.52 hat@1.5:0.36 hat@2:0.52 hat@2.5:0.36 hat@3:0.52 snare@3:0.52 hat@3.5:0.36", "hat@1:0.52 kick@1:0.50 hat@1.5:0.36 hat@2:0.52 hat@2.5:0.36 kick@2.5:0.50 hat@3:0.52 snare@3:0.52 hat@3.5:0.36"]}
+  ],
+  "fills": [
+   {"id": "VF01", "out": 0, "energy": 0.2, "max": 320, "bars": ["snare@3.5:0.46"]},
+   {"id": "VF02", "out": 0.1, "energy": 0.35, "max": 320, "bars": ["snare@3:0.50 snare@3.5:0.50"]},
+   {"id": "VF03", "out": 0.15, "energy": 0.5, "max": 320, "bars": ["snare@2.5:0.46 high@3:0.48 floor@3.5:0.52"]},
+   {"id": "VF04", "out": 0.3, "energy": 0.7, "max": 150, "bars": ["snare@2:0.48 snare@2.5:0.48 high@3:0.50 high@3.25:0.50 floor@3.5:0.54 floor@3.75:0.54"]},
+   {"id": "VF05", "out": 0, "energy": 0.1, "max": 320, "bars": ["kick@3.5:0.44"]},
+   {"id": "VF06", "out": 0.2, "energy": 0.6, "max": 320, "bars": ["snare@2:0.50 snare@2.5:0.50 snare@3:0.50 snare@3.5:0.50"]}
   ]
  }
 }

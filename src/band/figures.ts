@@ -123,6 +123,77 @@ export const FUNK: FigureBook = [
   ...SHORT,
 ];
 
+export const ROCK: FigureBook = [
+  { beats: 4, hits: "R@1:.46! R@1.5:.46 R@2:.46 R@2.5:.46 R@3:.46! R@3.5:.46 R@4:.46 R@4.5:.46", weight: 7, energy: 0.65 },
+  { beats: 4, hits: "R@1:1.4! R@2.5:.46 R@3:1.9", weight: 7, energy: 0.3 },
+  { beats: 4, hits: "R@1:1.9 R@3:1.9", weight: 4, energy: 0.1 },
+  { beats: 4, hits: "R@1:1.4! R@2.5:.46 R@3:.92 F@4:.46 .@4.5:.42", weight: 5, out: 0.2, energy: 0.5 },
+  { beats: 4, hits: "R@1:.46! R@1.5:.46 R@2:.46 R@2.5:.46 R@3:.46! R@3.5:.46 C@4:.46 .@4.5:.42", weight: 5, out: 0.25, energy: 0.75 },
+  { beats: 4, hits: "R@1:.92! O@2:.46 S@2.5:.46 F@3:.92 C@4:.46 .@4.5:.42", weight: 3, out: 0.55, energy: 0.65 },
+  ...SHORT,
+];
+
+export const POP_BALLAD: FigureBook = [
+  { beats: 4, hits: "R@1:3.8", weight: 5, energy: 0 },
+  { beats: 4, hits: "R@1:2.4 R@3.5:1.3", weight: 5, energy: 0.2 },
+  { beats: 4, hits: "R@1:1.4 R@2.5:.46 R@3:1.9", weight: 8, energy: 0.35 },
+  { beats: 4, hits: "R@1:1.4 F@2.5:.46 O@3:1.9", weight: 3, out: 0.3, energy: 0.45 },
+  { beats: 4, hits: "R@1:1.4 R@2.5:.46 R@3:1.4 .@4.5:.42", weight: 5, out: 0.2, energy: 0.55 },
+  { beats: 4, hits: "R@1:1.4 C@2.5:.46 F@3:.92 C@4:.46 .@4.5:.42", weight: 3, out: 0.5, energy: 0.7 },
+  ...SHORT,
+];
+
+export const SOUL: FigureBook = [
+  { beats: 4, hits: "R@1:1.4! R@2.5:.46 F@3:.92 O@4:.8", weight: 6, energy: 0.3 },
+  { beats: 4, hits: "R@1:.92! R@2.5:.42 C@3:.42 F@3.5:.42 S@4:.42 .@4.5:.42", weight: 7, out: 0.15, energy: 0.5 },
+  { beats: 4, hits: "R@1:.92! C@2:.42 F@2.5:.92 S@3.5:.42 F@4:.42 .@4.5:.42", weight: 5, out: 0.3, energy: 0.6 },
+  { beats: 4, hits: "R@1:.7! R@1.75:.2 F@2.5:.42 S@3:.42 O@3.5:.42 F@4:.42 .@4.5:.42", weight: 4, out: 0.5, energy: 0.8 },
+  { beats: 4, hits: "R@1:1.9 F@3:1.4 R@4.5:.42", weight: 5, energy: 0.1 },
+  ...SHORT,
+];
+
+export const SHUFFLE: FigureBook = [
+  { beats: 4, hits: "R@1:.92! C@2:.92 F@3:.92 S@4:.92", weight: 8, energy: 0.4 },
+  { beats: 4, hits: "R@1:.6! R@1.67:.3 C@2:.6 C@2.67:.3 F@3:.6 F@3.67:.3 C@4:.6 .@4.67:.3", weight: 5, energy: 0.75 },
+  { beats: 4, hits: "R@1:.92! R@2:.92 F@3:.92 F@4:.6 .@4.67:.3", weight: 5, energy: 0.3 },
+  { beats: 4, hits: "R@1:1.9 F@3:1.9", weight: 4, energy: 0.05 },
+  { beats: 4, hits: "R@1:.92! C@2:.92 F@3:.92 .@4:.92", weight: 6, out: 0.3, energy: 0.5 },
+  { beats: 4, hits: "R@1:.92! O@2:.6 S@2.67:.3 F@3:.92 C@4:.6 .@4.67:.3", weight: 4, out: 0.5, energy: 0.7 },
+  ...SHORT,
+];
+
+export const COUNTRY: FigureBook = [
+  { beats: 4, hits: "R@1:1.4! F@3:1.4", weight: 12, energy: 0.3 },
+  { beats: 4, hits: "R@1:1.4! f@3:1.4", weight: 5, energy: 0.2 },
+  { beats: 4, hits: "R@1:1.4! F@3:.92 .@4:.92", weight: 6, out: 0.2, energy: 0.55 },
+  { beats: 4, hits: "R@1:.92! C@2:.92 F@3:.92 .@4:.92", weight: 3, out: 0.5, energy: 0.75 },
+  ...SHORT,
+];
+
+export const REGGAE: FigureBook = [
+  { beats: 4, hits: "R@1:.92! R@2.5:.42 C@3:.92 F@4:.8", weight: 6, energy: 0.35 },
+  { beats: 4, hits: "R@1:.46! C@1.5:.42 F@2:.92 R@3.5:.42 F@4:.8", weight: 5, out: 0.2, energy: 0.55 },
+  { beats: 4, hits: "R@1:1.9! f@3:1.4", weight: 5, energy: 0.1 },
+  { beats: 4, hits: "R@1:.42! R@1.5:.42 F@2.5:.42 O@3:.8 F@4:.42 .@4.5:.42", weight: 4, out: 0.45, energy: 0.7 },
+  ...SHORT,
+];
+
+export const DISCO: FigureBook = [
+  { beats: 4, hits: "R@1:.42! O@1.5:.36 R@2:.42 O@2.5:.36 R@3:.42! O@3.5:.36 R@4:.42 O@4.5:.36", weight: 8, energy: 0.65 },
+  { beats: 4, hits: "R@1:.92! R@2:.92 R@3:.92 R@4:.92", weight: 5, energy: 0.2 },
+  { beats: 4, hits: "R@1:.92! O@2.5:.36 R@3:.46 F@3.5:.42 S@4:.42 .@4.5:.42", weight: 5, out: 0.3, energy: 0.5 },
+  { beats: 4, hits: "R@1:.42! O@1.5:.36 S@2:.42 O@2.5:.36 F@3:.42 O@3.5:.36 C@4:.42 .@4.5:.36", weight: 3, out: 0.55, energy: 0.8 },
+  ...SHORT,
+];
+
+export const TWELVE: FigureBook = [
+  { beats: 4, hits: "R@1:1.6! R@2.67:.3 R@3:1.9", weight: 7, energy: 0.35 },
+  { beats: 4, hits: "R@1:1.9 F@3:1.9", weight: 6, energy: 0.1 },
+  { beats: 4, hits: "R@1:.92! C@2:.92 F@3:.92 C@4:.6 .@4.67:.3", weight: 5, out: 0.2, energy: 0.6 },
+  { beats: 4, hits: "R@1:1.6! F@2.67:.3 O@3:.92 F@4:.6 .@4.67:.3", weight: 4, out: 0.4, energy: 0.7 },
+  ...SHORT,
+];
+
 export const STRAIGHT: FigureBook = [
   { beats: 4, hits: "R@1:3.8", weight: 5, energy: 0.05 },
   { beats: 4, hits: "R@1:2.4 C@3.5:1.4", weight: 5, energy: 0.3 },

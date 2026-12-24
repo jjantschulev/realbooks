@@ -10,8 +10,7 @@ import { isCreatedId } from "./music/edit/song";
 import { group, isRecord, when } from "./schema";
 import { createStore } from "./storage";
 
-const list = createStore("charts", 3, group<SongList>({
-  songs: when((value): value is Record<string, string> => isRecord(value), {}),
+const list = createStore("charts", 4, group<SongList>({
   created: when((value): value is CreatedSong[] => Array.isArray(value) && value.every((each) => isRecord(each) && typeof each.song === "string" && isRecord(each.author)), []),
 }));
 
@@ -37,9 +36,8 @@ export function onCharted(listener: () => void) {
   return () => off.forEach((each) => each());
 }
 
-export const chartedSlugs = () => [...Object.keys(list.get().songs), ...list.get().created.map(({ song }) => song)];
-export const composerOf = (song: Song): string | undefined => song.created?.composer ?? list.get().songs[song.slug];
-export const hasChart = (song: Song) => composerOf(song) !== undefined;
+export const hasChart = ({ chart }: Song) => chart !== undefined;
+export const chartName = ({ created, chart }: Song) => (created ? "Song" : chart === "melody" ? "Clean Chart" : "Chord Chart");
 export const styleNamed = (name: string) => STYLES.find((style) => style.name === name) ?? STYLES[1];
 
 export const chartPath = (path: string) => `/api/charts${path && `/${path}`}`;
@@ -51,11 +49,9 @@ async function request(path: string, options?: RequestInit): Promise<Response> {
 }
 
 export async function refreshCharted() {
-  const { songs, created } = (await (await request("")).json()) as SongList;
-  if (JSON.stringify({ songs, created }) !== JSON.stringify(list.get())) list.set({ songs, created });
+  const { created } = (await (await request("")).json()) as SongList;
+  if (JSON.stringify(created) !== JSON.stringify(list.get().created)) list.set({ created });
 }
-
-export const chartsReady = () => (chartedSlugs().length ? Promise.resolve() : refreshCharted().catch(() => undefined));
 
 const fetchSong = async (slug: string) => (await (await request(slug)).json()) as SongFile;
 
@@ -79,7 +75,7 @@ let refreshing = 0;
 onSent((chart) => {
   void outbox.flush();
   const slug = chart.song;
-  if (isCreatedId(slug)) list.update(({ songs, created }) => ({ songs, created: withSong(created, chart) }));
+  if (isCreatedId(slug)) list.update(({ created }) => ({ created: withSong(created, chart) }));
   clearTimeout(refreshing);
   refreshing = window.setTimeout(() => void Promise.all([refreshCharted(), fetchSong(slug)]).catch(() => undefined), CALM);
 });
@@ -106,5 +102,5 @@ export async function removeSong(slug: string) {
   dropChanges(slug);
   await settled();
   if (wasSent(slug) || list.get().created.some(({ song }) => song === slug)) await request(slug, { method: "DELETE" });
-  list.update(({ songs, created }) => ({ songs, created: created.filter(({ song }) => song !== slug) }));
+  list.update(({ created }) => ({ created: created.filter(({ song }) => song !== slug) }));
 }

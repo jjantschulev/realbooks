@@ -19,14 +19,14 @@ type Written = Omit<Phrase, "bars" | "min"> & { bars: string[]; min?: number };
 const read = (phrases: Written[] = []): Phrase[] => phrases.map((phrase) => ({ min: 0, ...phrase, bars: phrase.bars.map(hitsOf) }));
 
 const ALL = Object.fromEntries(
-  Object.entries(library as unknown as Record<string, { time: Written[]; comping?: Written[]; fills: Written[] }>).map(([id, book]) => [id, { time: read(book.time), comping: read(book.comping), fills: read(book.fills), beats: id === "waltz" ? 3 : 4 }]),
+  Object.entries(library as unknown as Record<string, { beats?: number; time: Written[]; comping?: Written[]; fills: Written[] }>).map(([id, book]) => [id, { time: read(book.time), comping: read(book.comping), fills: read(book.fills), beats: book.beats ?? 4 }]),
 ) as Record<BookId, Book>;
 
 const isForSticks = ({ bars }: Phrase) => bars.flat().every(({ voice }) => voice !== "sweep" && voice !== "swish");
 const withSticks = ({ time, comping, fills, beats }: Book): Book => ({ time: time.filter(isForSticks), comping: comping.filter(isForSticks), fills: fills.filter(isForSticks), beats });
 const BOOKS: Record<Hands, Record<BookId, Book>> = { brushes: ALL, sticks: Object.fromEntries(Object.entries(ALL).map(([id, book]) => [id, withSticks(book)])) as Record<BookId, Book> };
 
-const IN_THREE: Partial<Record<BookId, BookId>> = { swing: "waltz", "two-feel": "waltz", ballad: "waltz" };
+const IN_THREE: Partial<Record<BookId, BookId>> = { swing: "waltz", "two-feel": "waltz", ballad: "waltz", shuffle: "waltz", rock: "even-waltz", "pop-ballad": "even-waltz", soul: "even-waltz", country: "even-waltz", disco: "even-waltz" };
 
 export function bookFor(books: Record<Hands, BookId>, hands: Hands, beats: number): Book {
   const id = books[hands];

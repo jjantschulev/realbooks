@@ -80,6 +80,8 @@ test("play order: endings, whole-form repeats, D.C. and codas", () => {
   assert.deepEqual(playOrder(chartOf([whole({ repeat: "start" }), whole({ repeat: "end" })])), [0, 1]);
   const dcAlFine = chartOf([whole({ repeat: "start" }), whole({ ending: 1, repeat: "end" }), whole({ ending: 2, fine: true }), whole({ jump: "D.C. al Fine" })]);
   assert.deepEqual(playOrder(dcAlFine), [0, 1, 0, 2, 3, 0, 2]);
+  const toSecond = chartOf([whole({ repeat: "start" }), whole({ ending: 1, repeat: "end" }), whole({ ending: 2 }), whole({ jump: "D.C. al 2nd ending" })]);
+  assert.deepEqual(playOrder(toSecond), [0, 1, 0, 2, 3, 0, 2]);
   const coda = chartOf([whole({ section: "Intro" }), whole({ section: "A", segno: true }), whole({ toCoda: true }), whole({ jump: "D.S. al Coda", afterSolos: true }), whole({ coda: true })]);
   assert.deepEqual(playOrder(coda, { first: true }), [0, 1, 2, 3]);
   assert.deepEqual(playOrder(coda), [1, 2, 3]);

@@ -11,7 +11,7 @@ const [direction, where = "--local"] = process.argv.slice(2);
 const wrangler = (...args: string[]) => execFileSync("npx", ["wrangler", "d1", "execute", "realbooks", where, "--yes", ...args], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
 const SEEN = `.wrangler/charts-seen${where}.json`;
 const print = (data: string) => createHash("sha256").update(data).digest("hex");
-const stored = () => (JSON.parse(wrangler("--json", "--command", "SELECT song, data FROM charts WHERE created_by IS NULL")) as [{ results: { song: string; data: string }[] }])[0].results;
+const stored = () => (JSON.parse(wrangler("--json", "--command", "SELECT song, data FROM charts WHERE created_by IS NULL AND (edited_by IS NOT NULL OR data ->> '$.source.page' IS NOT NULL)")) as [{ results: { song: string; data: string }[] }])[0].results;
 const remember = (rows: { song: string; data: string }[]) => writeFileSync(SEEN, JSON.stringify(Object.fromEntries(rows.map(({ song, data }) => [song, print(data)]))));
 
 const quote = (text: string) => `'${text.replaceAll("'", "''")}'`;

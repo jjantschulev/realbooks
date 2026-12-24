@@ -4,7 +4,7 @@ import { keyOptions, selector, timeOptions } from "./editor/pickers";
 import { FORMS, type Details, type FormId } from "./music/edit/song";
 import { STYLES } from "./styles";
 
-const TEMPOS: Record<string, number> = { Ballad: 66, Swing: 132, "Fast Swing": 220, "Jazz Waltz": 144, "Bossa & Samba": 132, "Afro-Cuban": 180, "Funk & Soul": 104, "Straight 8ths": 132 };
+const TEMPOS: Record<string, number> = { Ballad: 66, Swing: 132, "Fast Swing": 220, "Jazz Waltz": 144, "Bossa & Samba": 132, "Afro-Cuban": 180, "Funk & Soul": 104, "Straight 8ths": 132, "Pop & Rock": 116 };
 export const BLANK: Details = { title: "", composer: "", key: "C", time: "4/4", feel: "Swing", tempo: TEMPOS.Swing };
 
 type Options = {

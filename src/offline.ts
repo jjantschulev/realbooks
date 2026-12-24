@@ -1,8 +1,8 @@
 import { pagePath } from "./books";
 import type { Catalog, Song } from "./catalog";
-import { chartedSlugs, chartPath, hasChart } from "./charts";
+import { chartPath, hasChart } from "./charts";
 import { loadChartFonts, loadChartStage } from "./clean";
-import { favouriteSongs } from "./library";
+import { favouriteSongs, leadsWithChart } from "./library";
 
 const CACHES = { pages: "pages-v2", shell: "shell-v2", data: "data-v1", sounds: "sounds-v1" };
 
@@ -20,6 +20,7 @@ export async function registerOffline() {
 }
 
 const AT_ONCE = 6;
+const TOP_KEPT = 300;
 
 const pathOf = ({ url }: Request) => url.slice(location.origin.length);
 
@@ -48,8 +49,8 @@ export async function keepOffline(catalog: Catalog) {
   if (!("caches" in window)) return;
   const songs = favouriteSongs(catalog);
   const charted = songs.filter(hasChart);
-  await keep(CACHES.data, [chartPath(""), ...chartedSlugs().map(chartPath)]);
-  await keepOnly(CACHES.pages, songs.filter((song) => !hasChart(song)).flatMap(pagesOf));
+  await keep(CACHES.data, [chartPath(""), ...[...songs, ...catalog.songs.filter(({ rank, created }) => created || rank <= TOP_KEPT)].filter(hasChart).map(({ slug }) => chartPath(slug))]);
+  await keepOnly(CACHES.pages, songs.filter((song) => !leadsWithChart(song)).flatMap(pagesOf));
   if (!charted.length) return;
   const { soundsOf } = await loadChartStage();
   await keep(CACHES.sounds, charted.flatMap(soundsOf));

@@ -4,7 +4,7 @@ import { isKey } from "./key.ts";
 import { parsePitch } from "./pitch.ts";
 
 export const MARKS = ["staccato", "accent", "marcato", "tenuto", "fermata"] as const;
-export const JUMPS = ["D.C.", "D.C. al Fine", "D.C. al Coda", "D.C. al 2nd ending", "D.S.", "D.S. al Fine", "D.S. al Coda", "D.S. al 2nd ending"] as const;
+export const JUMPS = ["D.C.", "D.C. al Fine", "D.C. al Coda", "D.C. al 1st ending", "D.C. al 2nd ending", "D.C. al 3rd ending", "D.S.", "D.S. al Fine", "D.S. al Coda", "D.S. al 1st ending", "D.S. al 2nd ending", "D.S. al 3rd ending"] as const;
 
 export type Mark = (typeof MARKS)[number];
 export type Jump = (typeof JUMPS)[number];
@@ -39,7 +39,7 @@ export type Chart = {
   song: string;
   title: string;
   composer: string;
-  source?: { book: string; page: number };
+  source?: { book: string; page?: number };
   key: string;
   time: string;
   feel: string;
@@ -123,7 +123,7 @@ function readFaults(chart: Chart): string[] {
   check(isKey(chart.key), "chart", `"${chart.key}" is not a major key name`);
   check(TIME.test(chart.time), "chart", `"${chart.time}" is not a time signature`);
   check(chart.tempo >= 30 && chart.tempo <= 400, "chart", `tempo ${chart.tempo} is out of range`);
-  if (chart.source !== undefined) check(typeof chart.source.book === "string" && Number.isInteger(chart.source.page), "chart", "source needs a book and a page");
+  if (chart.source !== undefined) check(typeof chart.source.book === "string" && (chart.source.page === undefined || Number.isInteger(chart.source.page)), "chart", "source needs a book");
   check(Array.isArray(chart.bars) && chart.bars.length > 0, "chart", "no bars");
   check(chart.bars?.length <= MOST_BARS, "chart", `more than ${MOST_BARS} bars`);
   if (problems.length) return problems;
@@ -203,7 +203,7 @@ export function problemsIn(chart: Chart): string[] {
   const faults = faultsIn(chart);
   if (faults.length) return faults;
   const { problems, check } = checklist();
-  check(chart.source !== undefined, "chart", "source needs a book and a page");
+  check(chart.source !== undefined, "chart", "source needs a book");
   chart.bars.forEach((bar, index) => {
     if (lands(chart.bars, index) && !bar.pickup) check(bar.chords?.[0]?.beat === 1, `bar ${index}`, "a section, repeat, ending or coda must start with a chord on beat 1");
   });

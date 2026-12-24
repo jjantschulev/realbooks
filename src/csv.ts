@@ -1,6 +1,6 @@
 export const rowsOf = (csv: string) => parseCsv(csv).slice(1);
 
-function parseCsv(text: string) {
+export function parseCsv(text: string) {
   const rows: string[][] = [];
   let row: string[] = [];
   let field = "";

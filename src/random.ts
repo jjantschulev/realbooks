@@ -2,11 +2,11 @@ import type { Song } from "./catalog";
 import { savedGroup } from "./saved";
 import { oneOf } from "./schema";
 
-export const RANDOM_LIMITS = [20, 50, 100, 250, 0];
+export const RANDOM_LIMITS = [20, 50, 100, 250, 500, 1000, 0];
 
 export const randomSettings = savedGroup("random", { top: oneOf(RANDOM_LIMITS, 100) });
 
-export const limitName = (top: number) => (top ? `Top ${top}` : "All songs");
+export const limitName = (top: number) => (top ? `Top ${top.toLocaleString("en")}` : "All songs");
 
 export function pickRandom(songs: Song[], current?: Song) {
   const { top } = randomSettings.get();

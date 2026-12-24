@@ -8,6 +8,8 @@ export const CHART = "chart";
 export type Place = { book: string; page: number; opened: number; variation?: string; overChart?: boolean };
 export type Opened = { chart: true; variation?: string } | { chart: false; scan: Scan; page: number };
 
+export const leadsWithChart = (song: Song) => song.chart === "melody" || (hasChart(song) && !song.scans.length);
+
 const RECENT_LIMIT = 30;
 
 export const favourites = savedFolder("favourites", (value) => (typeof value === "number" ? value : undefined));
@@ -25,7 +27,7 @@ export const recentSongs = (catalog: Catalog) =>
 
 export function remember(song: Song, opened: Opened) {
   places.set(song.slug, {
-    ...(opened.chart ? { book: CHART, page: 1, ...(opened.variation && { variation: opened.variation }) } : { book: opened.scan.book.id, page: opened.page, ...(hasChart(song) && { overChart: true }) }),
+    ...(opened.chart ? { book: CHART, page: 1, ...(opened.variation && { variation: opened.variation }) } : { book: opened.scan.book.id, page: opened.page, ...(leadsWithChart(song) && { overChart: true }) }),
     opened: Date.now(),
   });
 }
@@ -33,6 +35,7 @@ export function remember(song: Song, opened: Opened) {
 export function placeOf(song: Song): Opened {
   const place = places.get(song.slug);
   const scan = song.scans.find((candidate) => candidate.book.id === place?.book);
-  if (hasChart(song) && !(scan && place?.overChart)) return { chart: true, variation: place?.variation };
-  return scan && place ? { chart: false, scan, page: place.page } : { chart: false, scan: song.scans[0], page: song.scans[0].page };
+  if (scan && place && (place.overChart || !leadsWithChart(song))) return { chart: false, scan, page: place.page };
+  if (leadsWithChart(song) || (hasChart(song) && place?.book === CHART)) return { chart: true, variation: place?.variation };
+  return { chart: false, scan: song.scans[0], page: song.scans[0].page };
 }
