@@ -11,8 +11,8 @@ export type Page = { width: number; height: number; shapes: Shape[]; bars: Map<n
 export type Layout = { width: number; height?: number; columns?: number; annotations?: Annotations; lines?: Line[] };
 
 const GUTTER = 7;
-const BREATH = 1.6;
-const HEADER_BREATH = 1.2;
+const BREATH = 2;
+const HEADER_BREATH = 1.6;
 const MAX_STRETCH = 4;
 
 export type Reading = { chart: Chart; measures: Measure[]; spacings: Spacing[]; views: View[] };

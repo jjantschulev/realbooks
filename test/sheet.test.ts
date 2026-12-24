@@ -4,6 +4,7 @@ import { test } from "node:test";
 import { problemsIn, type Chart, type Event } from "../src/music/chart.ts";
 import { MAJOR_KEYS } from "../src/music/key.ts";
 import { transposeChart } from "../src/music/transpose.ts";
+import { annotate } from "../src/sheet/annotate.ts";
 import { engrave, narrowest, read } from "../src/sheet/engrave.ts";
 import { overlaps } from "./overlaps.ts";
 
@@ -36,12 +37,16 @@ for (const chart of charts) {
   test(`${chart.song} is valid and prints without overlaps in every key and width`, () => {
     assert.deepEqual(problemsIn(chart), []);
     for (const key of MAJOR_KEYS) {
-      const reading = read(transposeChart(chart, key));
-      for (const width of WIDTHS.map((each) => Math.max(each, narrowest(reading)))) {
-        const page = engrave(reading, { width });
-        assert.deepEqual(overlaps(page), [], `in ${key} at width ${width}`);
-        const right = Math.max(...page.shapes.map(({ box }) => box.right));
-        assert.ok(right <= width + 0.3, `in ${key} at width ${width}: ink ends at ${right.toFixed(1)}`);
+      const moved = transposeChart(chart, key);
+      const reading = read(moved);
+      for (const annotations of [{}, annotate(moved)]) {
+        for (const width of WIDTHS.map((each) => Math.max(each, narrowest(reading)))) {
+          const where = `in ${key} at width ${width}${"chords" in annotations ? " with the analysis" : ""}`;
+          const page = engrave(reading, { width, annotations });
+          assert.deepEqual(overlaps(page), [], where);
+          const right = Math.max(...page.shapes.map(({ box }) => box.right));
+          assert.ok(right <= width + 0.3, `${where}: ink ends at ${right.toFixed(1)}`);
+        }
       }
     }
   });

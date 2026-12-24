@@ -3,6 +3,7 @@ import { parseDuration, TICKS, tripletGroups, type Duration } from "../music/dur
 import { signature } from "../music/key.ts";
 import { parsePitch, staffPosition } from "../music/pitch.ts";
 import { spansOf } from "../music/timeline.ts";
+import type { Parens } from "./chordtext.ts";
 import type { GlyphName } from "./metrics.ts";
 
 export type Item = {
@@ -20,7 +21,7 @@ export type Item = {
   tie: "none" | "next" | "out";
   tiedIn: boolean;
 };
-export type ChordMark = { chord: number; tick: number; symbol: string; optional: boolean };
+export type ChordMark = { chord: number; tick: number; symbol: string; parens: Parens };
 export type Measure = { index: number; meter: Meter; items: Item[]; triplets: Item[][]; chords: ChordMark[]; repeatsChord: boolean };
 
 const TOP_LINE = 38;
@@ -116,10 +117,14 @@ export function notate(chart: Chart): Measure[] {
     const [only, ...others] = spans[index];
     const held = index ? spans[index - 1] : [];
     const repeatsChord = !bar.pickup && !lands && others.length === 0 && held.length === 1 && only?.symbol === held[0].symbol && !only.optional;
-    const marks = spans[index].map((span, chord) => ({ ...span, chord })).filter(({ continued }) => !continued || others.length === 0);
+    const isPushed = !lands && only?.continued === true && held.length > 1 && held.at(-1)!.ticks <= TICKS / 2;
+    const marks = spans[index].map((span, chord) => ({ ...span, chord })).filter(({ continued }) => !continued || (others.length === 0 && !isPushed));
     return {
       index, meter, items, triplets, repeatsChord,
-      chords: repeatsChord ? [] : marks.map(({ chord, at, symbol, optional }) => ({ chord, tick: at, symbol, optional })),
+      chords: marks.map(({ chord, at, symbol, optional }, place) => ({
+        chord, tick: at, symbol,
+        parens: { open: optional && !marks[place - 1]?.optional, close: optional && !marks[place + 1]?.optional },
+      })),
     };
   });
 }

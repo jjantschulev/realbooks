@@ -19,9 +19,10 @@ const suffix = (body: string) =>
       .replace(/add(\d+)/, "(add$1)"),
   );
 
+export type Parens = { open: boolean; close: boolean };
 type Piece = { text: string; size: number; rise: number };
 
-function piecesOf(symbol: string, optional: boolean): Piece[] {
+function piecesOf(symbol: string, { open, close }: Parens): Piece[] {
   const chord = symbol === NO_CHORD ? null : parseChord(symbol);
   const large = (text: string): Piece => ({ text, size: CHORD_SIZE, rise: 0 });
   const inner = chord
@@ -31,14 +32,14 @@ function piecesOf(symbol: string, optional: boolean): Piece[] {
         ...(chord.bass ? [large(`/${pretty(nameOf(chord.bass))}`)] : []),
       ]
     : [{ text: NO_CHORD, size: CHORD_SIZE * 0.85, rise: 0 }];
-  return (optional ? [large("("), ...inner, large(")")] : inner).filter(({ text }) => text);
+  return [...(open ? [large("(")] : []), ...inner, ...(close ? [large(")")] : [])].filter(({ text }) => text);
 }
 
-export const chordWidth = (symbol: string, optional: boolean) => piecesOf(symbol, optional).reduce((sum, { text, size }) => sum + measureText(text, size).advance, 0);
+export const chordWidth = (symbol: string, parens: Parens) => piecesOf(symbol, parens).reduce((sum, { text, size }) => sum + measureText(text, size).advance, 0);
 
-export function chordShapes(symbol: string, optional: boolean, x: number, baseline: number, tone?: string): Shape[] {
+export function chordShapes(symbol: string, parens: Parens, x: number, baseline: number, tone?: string): Shape[] {
   let at = x;
-  return piecesOf(symbol, optional).map(({ text, size, rise }) => {
+  return piecesOf(symbol, parens).map(({ text, size, rise }) => {
     const shape = textShape("chord", text, at, baseline - rise, size, tone);
     at += measureText(text, size).advance;
     return shape;

@@ -5,11 +5,11 @@ import { glyph, measureText, stemAnchor, type GlyphName } from "./metrics.ts";
 import type { Item, Measure } from "./notation.ts";
 import { arc, bar as block, frame, glyphShape, polygon, textShape, type Box, type Role, type Shape } from "./shapes.ts";
 import { Skyline } from "./skyline.ts";
-import { accidentalWidth, GRACE, graceWidth, parenWidth, REPEAT_SIGN, symbolOf, type Spacing } from "./spacing.ts";
+import { accidentalWidth, GRACE, graceWidth, parenWidth, symbolOf, tailOf, type Spacing } from "./spacing.ts";
 
 export type Annotations = {
   notes?: Map<string, string>;
-  chords?: Map<string, { label: string; tone: string }>;
+  chords?: Map<string, { label: string; tone: string; area?: string }>;
   links?: { from: string; to: string; kind: "pair" | "resolve" }[];
 };
 export type View = { bar: Bar; measure: Measure; spacing: Spacing; volta?: { opens: boolean; closes: boolean } };
@@ -38,6 +38,7 @@ function signatureMarks(key: string, from?: string): SignatureMark[] {
 const marksWidth = (marks: SignatureMark[]) => marks.reduce((sum, { name }) => sum + STEP_WIDTH[name]!, marks.length ? glyph(marks.at(-1)!.name).right - STEP_WIDTH[marks.at(-1)!.name]! : 0);
 
 const DIGIT = 1.85;
+const TIME_GAP = 0.5;
 type TimeRow = { digits: { name: GlyphName; scale: number }[]; width: number };
 const timeRows = (time: string): TimeRow[] =>
   time.split("/").map((row) => {
@@ -50,7 +51,7 @@ const timeWidth = (time: string) => Math.max(...timeRows(time).map(({ width }) =
 export type Lead = { key?: string; from?: string; time?: string; clef?: boolean };
 export function leadWidth({ key, from, time, clef }: Lead): number {
   const marks = key ? signatureMarks(key, from) : [];
-  return (clef ? 3.5 : 0) + (marks.length ? marksWidth(marks) + (clef ? 0.3 : 0.7) : 0) + (time ? timeWidth(time) + 0.7 : 0);
+  return (clef ? 3.5 : 0) + (marks.length ? marksWidth(marks) + (clef ? 0.3 : 0.7) : 0) + (time ? timeWidth(time) + 0.7 + (marks.length ? TIME_GAP : 0) : 0);
 }
 
 function drawLead(lead: Lead, left: number): Shape[] {
@@ -69,6 +70,7 @@ function drawLead(lead: Lead, left: number): Shape[] {
   }
   if (marks.length) x += marksWidth(marks) + 0.3;
   if (lead.time) {
+    if (marks.length) x += TIME_GAP;
     const width = timeWidth(lead.time);
     timeRows(lead.time).forEach(({ digits, width: rowWidth }, row) => {
       let digitX = x + (width - rowWidth) / 2;
@@ -180,7 +182,7 @@ function drawNote(head: Head, shapes: Shape[], tone?: string) {
   }
   if (item.optional) {
     left -= parenWidth;
-    shapes.push(glyphShape("accidental", "parenLeft", left + 0.1, y), glyphShape("accidental", "parenRight", right + 0.15 + (length.dots ? 0.8 : 0), y));
+    shapes.push(glyphShape("accidental", "parenLeft", left + 0.1, y), glyphShape("accidental", "parenRight", right + 0.15 + tailOf(item), y));
   }
   let graceX = left - graceWidth(item);
   for (const grace of item.graces) {
@@ -220,27 +222,29 @@ function drawRest(item: Item, x: number, shapes: Shape[]) {
   for (let dot = 0; dot < item.length.dots; dot++) shapes.push(glyphShape("dot", "dot", x + glyph(symbol).right + 0.3 + dot * 0.55, 1.5));
 }
 
+const TUPLET_SCALE = 0.72;
+const HOOK = 0.7;
+
 function drawTriplet(group: Head[], shapes: Shape[]) {
-  const notes = group.filter(({ item }) => item.kind === "note");
-  const up = notes.filter(({ item }) => item.up).length * 2 >= notes.length;
-  const beamed = notes.length === group.length && notes.every(({ item }) => item.beam === notes[0].item.beam && item.beam);
+  const { beam, up: beamUp } = group[0].item;
+  const beamed = beam !== undefined && group.every(({ item }) => item.beam === beam);
+  const up = !beamed || beamUp;
+  const sign = up ? -1 : 1;
+  const { right: numberWidth, bottom, top } = glyph("tuplet3");
+  const [width, height] = [numberWidth * TUPLET_SCALE, (bottom - top) * TUPLET_SCALE];
   const left = group[0].x;
   const right = group.at(-1)!.x + headRight(group.at(-1)!.item);
-  const edges = group.flatMap(({ item, tip }) => (item.kind === "note" ? [item.y, tip ?? item.y] : [up ? 0.4 : 3.6]));
-  const edge = up ? Math.min(...edges) : Math.max(...edges);
-  const { right: numberWidth, bottom, top } = glyph("tuplet3");
-  const scale = 0.72;
-  const middle = beamed ? (notes[0].stemX! + notes.at(-1)!.stemX!) / 2 : (left + right) / 2;
-  const height = (bottom - top) * scale;
-  const line = up ? Math.min(edge - 0.35, beamed ? edge : -0.5) - height / 2 : Math.max(edge + 0.35, beamed ? edge : 4.5) + height / 2;
-  shapes.push(glyphShape("tuplet", "tuplet3", middle - (numberWidth * scale) / 2, line + height / 2, { scale }));
+  const middle = beamed ? (group[0].stemX! + group.at(-1)!.stemX!) / 2 : (left + right) / 2;
+  const [from, to] = beamed ? [middle - width / 2, middle + width / 2] : [left, right];
+  const under = shapes.filter(({ role, box }) => role !== "barline" && box.left < to && box.right > from).map(({ box }) => (up ? box.top : box.bottom));
+  const edge = up ? Math.min(...under, beamed ? Infinity : 0) : Math.max(...under);
+  const line = edge + sign * (0.3 + (beamed ? height / 2 : Math.max(HOOK, height / 2)));
+  shapes.push(glyphShape("tuplet", "tuplet3", middle - width / 2, line + height / 2, { scale: TUPLET_SCALE }));
   if (beamed) return;
-  const hook = up ? 0.7 : -0.7;
-  const gap = numberWidth * scale * 0.5 + 0.3;
-  const stroke = (from: number, to: number) => shapes.push(block("tuplet", from, line - 0.08, to, line + 0.08));
-  stroke(left, middle - gap);
-  stroke(middle + gap, right);
-  for (const x of [left, right - 0.16]) shapes.push(block("tuplet", x, Math.min(line, line + hook), x + 0.16, Math.max(line, line + hook)));
+  const stroke = (start: number, end: number) => shapes.push(block("tuplet", start, line - 0.08, end, line + 0.08));
+  stroke(left, middle - width / 2 - 0.3);
+  stroke(middle + width / 2 + 0.3, right);
+  for (const x of [left, right - 0.16]) shapes.push(block("tuplet", x, line, x + 0.16, line + HOOK));
 }
 
 function drawMarks({ item, x }: Head, skyline: Skyline, shapes: Shape[]) {
@@ -266,7 +270,7 @@ export function drawSystem({ views, widths, lead, left, width, startKey, annotat
   const skyline = new Skyline(width + 2, 0, STAFF);
   const bars: System["bars"] = [];
   const heads: (Head & { bar: number })[] = [];
-  const anchors: { key: string; x: number; right: number; view: View }[] = [];
+  const anchors: Anchor[] = [];
   const keep = (added: Shape[]) => {
     shapes.push(...added);
     added.forEach(({ box }) => skyline.add(box));
@@ -344,19 +348,21 @@ export function drawSystem({ views, widths, lead, left, width, startKey, annotat
   return { shapes: [...staffLines, ...shapes], skyline, bars };
 }
 
+type Anchor = { key: string; x: number };
+
 function drawChords(
   row: { view: View; at: Map<number, number>; right: number }[],
   skyline: Skyline,
   keep: (shapes: Shape[]) => void,
   annotations: Annotations,
-  anchors: { key: string; x: number; right: number; view: View }[],
+  anchors: Anchor[],
 ) {
-  const groups = row.flatMap(({ view, at }) => {
+  const groups = row.flatMap(({ view, at }, slot): { key?: string; shapes: Shape[] }[] => {
     const { measure } = view;
-    if (measure.repeatsChord) return [{ key: `${measure.index}:0`, view, shapes: [glyphShape("chord", "repeatBar", at.get(0)!, 0, { scale: 0.8 })] }];
-    return measure.chords.map(({ chord, tick, symbol, optional }) => {
+    if (measure.repeatsChord && slot > 0) return [{ shapes: [glyphShape("chord", "repeatBar", at.get(0)!, 0, { scale: 0.8 })] }];
+    return measure.chords.map(({ chord, tick, symbol, parens }) => {
       const key = `${measure.index}:${chord}`;
-      return { key, view, shapes: chordShapes(symbol, optional, at.get(tick)!, 0, annotations.chords?.get(key)?.tone) };
+      return { key, shapes: chordShapes(symbol, parens, at.get(tick)!, 0, annotations.chords?.get(key)?.tone) };
     });
   });
   if (!groups.length) return;
@@ -366,9 +372,9 @@ function drawChords(
     bottom: Math.max(...shapes.map(({ box }) => box.bottom)),
   }));
   const baseline = Math.min(-1.5, ...extents.map(({ left, right, bottom }) => skyline.above(left - 0.2, right + 0.2) - CLEAR - bottom));
-  groups.forEach(({ key, shapes, view }, at) => {
+  groups.forEach(({ key, shapes }, at) => {
     keep(shapes.map((shape) => ({ ...shape, y: baseline + shape.y, box: { ...shape.box, top: shape.box.top + baseline, bottom: shape.box.bottom + baseline } })));
-    anchors.push({ key, x: extents[at].left, right: extents[at].right, view });
+    if (key) anchors.push({ key, x: extents[at].left });
   });
 }
 
@@ -436,21 +442,27 @@ function drawRoadmap(views: View[], bars: System["bars"], skyline: Skyline, keep
   });
 }
 
-function drawNumerals(anchors: { key: string; x: number; right: number }[], { chords, links = [] }: Annotations, skyline: Skyline, keep: (shapes: Shape[]) => void, end: number) {
+const NUMERAL = 2;
+const AREA = 1.6;
+
+function drawNumerals(anchors: Anchor[], { chords, links = [] }: Annotations, skyline: Skyline, keep: (shapes: Shape[]) => void, end: number) {
   if (!chords) return;
-  const size = 2;
-  const labels = anchors.flatMap(({ key, x }) => {
+  const labels = anchors.flatMap(({ key, x }, at) => {
     const found = chords.get(key);
-    return found?.label ? [{ key, x, ...found, width: measureText(found.label, size).right }] : [];
+    const room = Math.min(end, (anchors[at + 1]?.x ?? Infinity) - 0.4) - x;
+    return found ? [{ key, x, ...found, width: Math.min(measureText(found.label, NUMERAL).right, room) }] : [];
   });
   if (!labels.length) return;
-  labels.forEach((label, at) => {
-    const next = labels[at + 1];
-    if (next) label.width = Math.min(label.width, next.x - label.x - 0.4);
+  const areas = labels.flatMap(({ x, area }) => {
+    if (!area) return [];
+    const width = measureText(area, AREA).right;
+    return [{ x: Math.min(x, end - width), area, width }];
   });
-  const row = Math.max(5.2, ...labels.map(({ x, width }) => skyline.below(x, x + width) + 0.6));
-  const baseline = row + 1.5;
-  for (const { x, label, tone, width } of labels) keep([textShape("numeral", label, x, baseline, (size * width) / measureText(label, size).right, tone)]);
+  const lowest = (across: { x: number; width: number }[]) => Math.max(4.6, ...across.map(({ x, width }) => skyline.below(x, x + width))) + 0.6;
+  const areaLine = lowest(areas) + AREA * 0.75;
+  keep(areas.map(({ x, area }) => textShape("numeral", area, x, areaLine, AREA, "area")));
+  const baseline = lowest(labels) + NUMERAL * 0.75;
+  for (const { x, label, tone, width } of labels) keep([textShape("numeral", label, x, baseline, (NUMERAL * width) / measureText(label, NUMERAL).right, tone)]);
   const line = baseline + 0.75;
   const place = (key: string) => labels.find((label) => label.key === key);
   for (const { from, to, kind } of links) {
