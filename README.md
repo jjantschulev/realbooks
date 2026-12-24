@@ -19,7 +19,7 @@ Each module only knows the ones above it.
 | `worker` | Sign-in with Whop, sync, `/pages/…` from R2, `/api/charts/…` from D1 | `index.ts` |
 | `transcribe` | How to turn a scan into a chart, and the tools that check it | `BRIEF.md` |
 
-`data/master-index.csv` lists every song, book and page. `data/songs.csv` holds the style and the rank of each song.
+`data/songs.csv` holds one row for each song: its title, its other names (`also`, split by `|`), style and rank. `data/master-index.csv` says on which page of which book the song starts.
 
 ## A chart
 
