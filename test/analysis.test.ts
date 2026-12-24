@@ -5,7 +5,7 @@ import type { Bar, Chart } from "../src/music/chart.ts";
 import { parseChord } from "../src/music/chord.ts";
 import { MAJOR_KEYS } from "../src/music/key.ts";
 import { parsePitch } from "../src/music/pitch.ts";
-import { toneOf } from "../src/music/tones.ts";
+import { clashes, isChordTone } from "../src/music/tones.ts";
 import { transposeChart } from "../src/music/transpose.ts";
 
 const changes = (key: string, text: string): Chart => ({
@@ -40,11 +40,13 @@ test("the analysis is the same in every key", () => {
   for (const key of MAJOR_KEYS) assert.equal(labels(transposeChart(chart, key)), labels(chart), key);
 });
 
-test("notes are chord tones, tensions or passing notes", () => {
-  const tone = (pitch: string, symbol: string) => toneOf(parsePitch(pitch), parseChord(symbol)!);
-  assert.equal(tone("E4", "Cmaj7"), "chord");
-  assert.equal(tone("D4", "Cmaj7"), "tension");
-  assert.equal(tone("F4", "Cmaj7"), "outside");
-  assert.equal(tone("Db4", "C7"), "tension");
-  assert.equal(tone("Bb3", "C/Bb"), "chord");
+test("a note is a chord tone when its chord symbol holds it", () => {
+  const inside = (pitch: string, symbol: string) => isChordTone(parsePitch(pitch), parseChord(symbol)!);
+  for (const [pitch, symbol] of [["E4", "Cmaj7"], ["D4", "C9"], ["Db4", "C7b9"], ["Bb3", "C/Bb"]]) assert.ok(inside(pitch, symbol), `${pitch} on ${symbol}`);
+  for (const [pitch, symbol] of [["D4", "Cmaj7"], ["F4", "Cmaj7"], ["Db4", "C7"]]) assert.ok(!inside(pitch, symbol), `${pitch} on ${symbol}`);
+});
+
+test("a tension does not clash, an avoid note does", () => {
+  const hits = (pitch: string, symbol: string) => clashes(parsePitch(pitch), parseChord(symbol)!);
+  assert.deepEqual([hits("D4", "Cmaj7"), hits("F4", "Cmaj7"), hits("Db4", "C7")], [false, true, false]);
 });

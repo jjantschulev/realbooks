@@ -13,7 +13,7 @@
   --fill: rgba(118, 118, 128, 0.12);
   --page: #fff;
   --top-edge: calc(env(safe-area-inset-top) + 12px);
-  --chord-tone: #1f6feb; --tension: #b36b00; --outside: #d1242f;
+  --inside: #1a7f37; --outside: #d1242f;
   --tonic: #1a7f37; --predominant: #1f6feb; --dominant: #cf222e; --secondary: #bc4c00; --substitute: #8250df; --borrowed: #0a7d8c; --passing: #6e7781;
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   -webkit-font-smoothing: antialiased;
@@ -30,7 +30,7 @@
     --accent: #0a84ff;
     --fill: rgba(118, 118, 128, 0.24);
     --page: #000;
-    --chord-tone: #58a6ff; --tension: #e3a13b; --outside: #ff7b72;
+    --inside: #3fb950; --outside: #ff7b72;
     --tonic: #56d364; --predominant: #58a6ff; --dominant: #ff7b72; --secondary: #ffa657; --substitute: #d2a8ff; --borrowed: #56c8d8; --passing: #9aa4ae;
   }
 }
@@ -167,7 +167,7 @@ section .list { margin-top: 0; }
   .clean[data-mode=compare] .pane { border-right: 0; border-bottom: 0.5px solid var(--line); }
 }
 
-.tone-chord { --tone: var(--chord-tone); } .tone-tension { --tone: var(--tension); } .tone-outside { --tone: var(--outside); }
+.tone-inside { --tone: var(--inside); } .tone-outside { --tone: var(--outside); }
 .tone-tonic { --tone: var(--tonic); } .tone-predominant { --tone: var(--predominant); } .tone-dominant { --tone: var(--dominant); }
 .tone-secondary { --tone: var(--secondary); } .tone-substitute { --tone: var(--substitute); } .tone-borrowed { --tone: var(--borrowed); }
 .tone-passing, .tone-area { --tone: var(--passing); }

@@ -4,7 +4,7 @@ import { parseChord, transposeSymbol, type Chord } from "./chord.ts";
 import { ticksOf, TICKS } from "./duration.ts";
 import { nameOf, parsePitch, type Interval } from "./pitch.ts";
 import { spansOf } from "./timeline.ts";
-import { toneOf } from "./tones.ts";
+import { clashes } from "./tones.ts";
 
 export type Idea = { name: string; chords: ChordEvent[]; fits: boolean };
 
@@ -70,11 +70,11 @@ export function ideasFor(chart: Chart, bar: number, index: number): Idea[] {
     const made = symbols(place);
     if (made.length > 1 && half >= span.ticks) return [];
     const starts = made.map((_, part) => span.at + part * half);
-    const clashes = made.some((symbol, part) => {
+    const fits = !made.some((symbol, part) => {
       const [from, to] = [starts[part], starts[part + 1] ?? span.at + span.ticks];
-      return melody.some((note) => Math.min(note.to, to) - Math.max(note.from, from) >= LONG && toneOf(parsePitch(note.pitch), parseChord(symbol)!) === "outside");
+      return melody.some((note) => Math.min(note.to, to) - Math.max(note.from, from) >= LONG && clashes(parsePitch(note.pitch), parseChord(symbol)!));
     });
-    return [{ name, chords: made.map((symbol, part) => ({ beat: starts[part] / TICKS + 1, symbol })), fits: !clashes }];
+    return [{ name, chords: made.map((symbol, part) => ({ beat: starts[part] / TICKS + 1, symbol })), fits }];
   });
   const isNew = ({ chords }: Idea) => !(chords.length === 1 && chords[0].symbol === span.symbol);
   const seen = new Set<string>();
