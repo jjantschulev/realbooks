@@ -5,7 +5,7 @@ type Change = { name: string; value: string; at: number };
 
 const LARGEST = 512 * 1024;
 const NAME = /^[a-z]{1,20}\/[A-Za-z0-9-]{1,120}$/;
-const VALUE_LIMIT = 2048;
+const VALUE_LIMIT = 32 * 1024;
 
 function isChange(change: unknown): change is Change {
   const { name, value, at } = (change ?? {}) as Partial<Change>;

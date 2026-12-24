@@ -4,8 +4,8 @@ import type { Hands } from "./kits.ts";
 import { bookFor, choose, type Hit, type Phrase } from "./phrases.ts";
 import { between, mix, pick, type Character, type Corners, type Random } from "./random.ts";
 
-const CHANCES: Record<Close, Corners> = { four: [0.03, 0.12, 0.3, 0.5], phrase: [0.3, 0.55, 0.55, 0.75], section: [0.5, 0.8, 0.7, 0.9], form: [0.75, 1, 0.85, 1] };
-const LENGTHS: Record<Close, [number, number]> = { four: [0.5, 1.2], phrase: [0.8, 2.2], section: [1.2, 3.5], form: [1.8, 4.2] };
+const CHANCES: Record<Close, Corners> = { four: [0.03, 0.12, 0.3, 0.5], phrase: [0.3, 0.55, 0.55, 0.75], section: [0.5, 0.8, 0.7, 0.9], form: [0.75, 1, 0.85, 1], block: [1, 1, 1, 1] };
+const LENGTHS: Record<Close, [number, number]> = { four: [0.5, 1.2], phrase: [0.8, 2.2], section: [1.2, 3.5], form: [1.8, 4.2], block: [2, 4.6] };
 const USUAL = 0.425;
 const MEMORY = 4;
 

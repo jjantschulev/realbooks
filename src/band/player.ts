@@ -1,12 +1,14 @@
-import type { Chart } from "../music/chart.ts";
+import { after, cropped, moved, opening, passAt, type Pass, type Position, type Staged } from "../music/arrangement.ts";
 import { TICKS } from "../music/duration.ts";
-import { chorus, countIn, ending, OPEN, splice, type Carry, type Passage, type Style } from "./arrange.ts";
+import { countIn, OPEN, perform, ringing, splice, type Carry, type Passage, type Style } from "./arrange.ts";
 import { createSampler, soundFiles, type BassSound, type Sampler } from "./sampler.ts";
 import { PARTS, type Part } from "./taste.ts";
 
-export type Session = Style & { chart: Chart; choruses: number; bass: BassSound; volumes: Record<Part, number>; melody?: boolean };
+export type Session = Style & { staged: Staged; bass: BassSound; volumes: Record<Part, number>; melody?: boolean };
 export type PlayerState = "stopped" | "loading" | "playing";
-export type PlayerEvents = { state: (state: PlayerState) => void; bar: (bar: number | undefined, chorus: number) => void };
+export type Spot = { pass: Pass; index: number };
+export type PlayerEvents = { state: (state: PlayerState) => void; spot: (spot: Spot | undefined) => void; cued: (cue: Position | undefined) => void };
+export type Start = { block?: number; bar?: number };
 
 type Output = { context: AudioContext; sampler: Sampler };
 let shared: Output | undefined;
@@ -31,63 +33,96 @@ const SETTLE = 120;
 const LEAN = 0.03;
 const MARGIN = TICKS / 16;
 
-const written = ({ chart, groove, kit, swing, tastes }: Session) => JSON.stringify([chart, groove.id, kit.hands, swing, { ...tastes.bass, lean: 0 }, { ...tastes.drums, lean: 0 }]);
+const written = ({ staged: { chart, blocks }, groove, kit, swing, tastes }: Session) => JSON.stringify([chart, blocks, groove.id, kit.hands, swing, { ...tastes.bass, lean: 0 }, { ...tastes.drums, lean: 0 }]);
 const newSeed = () => Math.floor(Math.random() * 1e9);
 
-type Take = { passage: Passage; before: Carry; after: Carry; number: number; last: boolean; ends: boolean; startTick: number; startTime: number; heard: number };
+type Take = { kind: "count" | "pass" | "ring"; at?: Position; stop?: number; next?: Position; pass?: Pass; passage: Passage; before: Carry; after: Carry; startTick: number; startTime: number; heard: number };
+type Hand = Parameters<typeof perform>[4];
 
-export function createPlayer({ state, bar }: PlayerEvents) {
+export function createPlayer({ state, spot, cued }: PlayerEvents) {
   let output: Output;
   let session: Session;
   let seed = 0;
   let score = "";
   let take: Take | undefined;
+  let cue: Position | undefined;
+  let sounded: Pass | undefined;
+  let latest: Spot | undefined;
   let timer = 0;
   let settling = 0;
   let frame = 0;
   let run = 0;
-  let marks: { bar: number | undefined; chorus: number; time: number }[] = [];
+  let marks: { spot: Spot; time: number }[] = [];
 
   const perTick = () => 60 / session.tempo / TICKS;
   const timeOf = ({ startTick, startTime }: Take, tick: number) => startTime + (tick - startTick) * perTick();
   const tickAt = ({ startTick, startTime }: Take, time: number) => startTick + (time - startTime) / perTick();
   const load = () => output.sampler.load(soundFiles(session.kit, session.bass));
+  const passOf = (at: Position | undefined) => at && passAt(session.staged, at);
 
-  function begin(number: number, startTime: number) {
-    const before = take?.after ?? OPEN;
-    const ends = take?.last === true;
-    const last = !ends && number > 0 && number >= session.choruses;
-    score = written(session);
-    const { passage, carry: after } = ends
-      ? { passage: ending(session.chart, session, before), carry: before }
-      : number === 0
-        ? { passage: countIn(session.chart, session), carry: before }
-        : chorus(session.chart, session, seed, { number, last, carry: before });
-    take = { number, last, ends, passage, before, after, startTick: 0, startTime, heard: -Infinity };
-    if (ends) marks.push({ bar: undefined, chorus: number, time: startTime });
+  const isAt = (a: Position | undefined, b: Position | undefined) => a !== undefined && a.block === b?.block && a.time === b.time;
+
+  function setCue(next: Position | undefined) {
+    cue = next;
+    cued(next);
   }
 
-  function beginAt(from: number, startTime: number) {
-    begin(1, startTime);
-    const startTick = take!.passage.bars.find(({ bar }) => bar === from)?.at ?? 0;
-    Object.assign(take!, { startTick, heard: startTick });
+  function relabel(at = latest?.pass.at) {
+    if (!latest || !at) return;
+    const pass = passAt(session.staged, at);
+    latest = { ...latest, pass: take?.stop !== undefined && isAt(take.at, at) ? cropped(pass, take.stop) : pass };
+    spot(latest);
+  }
+
+  function count(next: Position, startTime: number) {
+    score = written(session);
+    take = { kind: "count", next, passage: countIn(session.staged.chart, session, passOf(next)!), before: OPEN, after: OPEN, startTick: 0, startTime, heard: -Infinity };
+    cued(next);
+  }
+
+  function arranged(at: Position, stop: number | undefined, carry: Carry, hand?: Hand) {
+    const full = passAt(session.staged, at);
+    const pass = stop === undefined ? full : cropped(full, stop);
+    const next = cue ?? after(session.staged, at);
+    return { pass, next, made: perform(session.staged.chart, session, seed, { pass, next: passOf(next), carry }, hand) };
+  }
+
+  function play(at: Position, startTime: number, startBar = 0) {
+    if (isAt(cue, at)) cue = undefined;
+    if (!passOf(at)!.bars.length) return ring(at, startTime);
+    score = written(session);
+    const before = take?.after ?? OPEN;
+    const { pass, next, made } = arranged(at, undefined, before);
+    const startTick = made.passage.bars[startBar].at;
+    take = { kind: "pass", at, next, pass, passage: made.passage, before, after: made.carry, startTick, startTime, heard: startBar ? startTick : -Infinity };
+    sounded = pass;
+  }
+
+  function ring(at: Position | undefined, startTime: number) {
+    const before = take?.after ?? OPEN;
+    take = { kind: "ring", at, next: cue ?? (at && after(session.staged, at)), passage: ringing(session.staged.chart, sounded, session, before), before, after: before, startTick: 0, startTime, heard: -Infinity };
+    const pass = passOf(at) ?? sounded;
+    if (pass) marks.push({ spot: { pass, index: pass.bars.length }, time: startTime });
   }
 
   function schedule() {
     const horizon = output.context.currentTime + AHEAD;
     while (take) {
-      const { passage, heard, number } = take;
+      const { passage, heard, pass } = take;
       const until = tickAt(take, horizon);
       const due = <T extends { at: number }>(notes: T[]) => notes.filter(({ at }) => at >= heard && at < until);
       const placed = (part: Part, at: number) => timeOf(take!, at) - (session.tastes[part].lean - 0.5) * LEAN;
       for (const note of due(passage.bass)) output.sampler.bass(note, session.bass, placed("bass", note.at), note.ticks * perTick());
       for (const hit of due(passage.drums)) output.sampler.drum(hit, session.kit, placed("drums", hit.at));
       if (session.melody) for (const note of due(passage.melody)) output.sampler.tone({ midi: note.midi, gain: 1 }, timeOf(take, note.at), note.ticks * perTick());
-      for (const { bar, at } of due(passage.bars)) marks.push({ bar, chorus: number, time: timeOf(take, at) });
+      if (pass) for (const each of due(passage.bars)) marks.push({ spot: { pass, index: passage.bars.indexOf(each) }, time: timeOf(take, each.at) });
       take.heard = Math.max(heard, until);
       if (until <= passage.ticks) return;
-      if (take.ends) return stop();
-      begin(number + 1, timeOf(take, passage.ticks));
+      const { kind, next } = take;
+      const startTime = timeOf(take, passage.ticks);
+      if (next) play(next, startTime);
+      else if (kind === "ring") return stop();
+      else ring(undefined, startTime);
     }
   }
 
@@ -96,8 +131,9 @@ export function createPlayer({ state, bar }: PlayerEvents) {
     const passed = marks.filter(({ time }) => time <= now);
     if (passed.length) {
       marks = marks.filter(({ time }) => time > now);
-      const { bar: at, chorus } = passed.at(-1)!;
-      bar(at, chorus);
+      latest = passed.at(-1)!.spot;
+      spot(latest);
+      cued(cue);
     }
     frame = requestAnimationFrame(follow);
   }
@@ -108,13 +144,16 @@ export function createPlayer({ state, bar }: PlayerEvents) {
     clearTimeout(settling);
     cancelAnimationFrame(frame);
     take = undefined;
+    sounded = undefined;
+    latest = undefined;
     marks = [];
+    setCue(undefined);
     output?.sampler.silence();
     state("stopped");
-    bar(undefined, 0);
+    spot(undefined);
   }
 
-  async function start(next: Session, from?: number) {
+  async function start(next: Session, { block, bar }: Start = {}) {
     output = shared ??= openOutput();
     const { context } = output;
     session = next;
@@ -131,8 +170,10 @@ export function createPlayer({ state, bar }: PlayerEvents) {
     if (attempt !== run) return;
     seed = newSeed();
     take = undefined;
-    if (from === undefined || session.chart.bars[from]?.pickup) begin(0, context.currentTime + 0.4);
-    else beginAt(from, context.currentTime + 0.12);
+    const passes = session.staged.blocks.map((_, index) => passAt(session.staged, { block: index, time: 1 }));
+    const from = bar === undefined ? undefined : passes.find(({ bars }) => bars.includes(bar));
+    if (from) play(from.at, context.currentTime + 0.12, from.bars.indexOf(bar!));
+    else count(block === undefined ? opening(session.staged)! : { block, time: 1 }, context.currentTime + 0.4);
     state("playing");
     schedule();
     timer = window.setInterval(schedule, PULSE);
@@ -148,7 +189,12 @@ export function createPlayer({ state, bar }: PlayerEvents) {
       const time = Math.max(startTime, timeOf(take, heard));
       Object.assign(take, { startTick: tickAt(take, time), startTime: time });
     }
+    const before = session.staged.blocks;
+    const relocated = (at: Position | undefined) => at && moved(before, next.staged.blocks, at);
     session = next;
+    Object.assign(take, { at: relocated(take.at), next: relocated(take.next) });
+    if (cue) setCue(relocated(cue));
+    relabel(relocated(latest?.pass.at));
     applyVolumes();
     const attempt = run;
     await load();
@@ -157,18 +203,46 @@ export function createPlayer({ state, bar }: PlayerEvents) {
     settling = window.setTimeout(() => written(session) !== score && rewrite(), SETTLE);
   }
 
+  const boundary = ({ passage, heard }: Take) => passage.bars.findIndex(({ at }) => at >= heard);
+
   function rewrite() {
-    if (!take || take.ends || take.number === 0) return;
-    const { passage, heard, before, number, last } = take;
-    const from = passage.bars.find(({ at }) => at >= heard)?.at;
-    if (from === undefined) return;
-    const sounded = passage.bass.filter(({ at }) => at < from - MARGIN).slice(-2).map(({ midi }) => midi);
-    const goal = passage.bass.find(({ at }) => Math.abs(at - from) < MARGIN)?.midi;
-    const [first, second] = sounded.length === 2 ? sounded : before.bass.pitches;
+    if (!take) return;
     score = written(session);
-    const fresh = chorus(session.chart, session, seed, { number, last, carry: before }, { from, bass: { pitches: [first, second], goal } });
-    take.passage = splice(passage, fresh.passage, from - MARGIN);
-    take.after = fresh.carry;
+    if (take.kind === "count") return void (take.next = cue ?? opening(session.staged));
+    if (take.kind === "ring" || !take.at) return void (take.next = cue);
+    const { passage, before, at, stop } = take;
+    const bar = boundary(take);
+    if (bar < 0) return void (take.next = cue ?? after(session.staged, at));
+    const from = passage.bars[bar].at;
+    const played = passage.bass.filter(({ at }) => at < from - MARGIN).slice(-2).map(({ midi }) => midi);
+    const goal = passage.bass.find(({ at }) => Math.abs(at - from) < MARGIN)?.midi;
+    const [first, second] = played.length === 2 ? played : before.bass.pitches;
+    const { pass, next, made } = arranged(at, stop, before, { from, bass: { pitches: [first, second], goal } });
+    sounded = pass;
+    const spliced = splice(passage, made.passage, from - MARGIN);
+    Object.assign(take, { pass, next, passage: { ...spliced, ticks: Math.max(spliced.ticks, from) }, after: made.carry });
+  }
+
+  function jump(to: Position) {
+    if (!take) return;
+    const isAgain = isAt(cue, to);
+    setCue(to);
+    if (take.kind === "pass") {
+      const next = boundary(take);
+      const { sections, bars } = take.pass!;
+      const sectionEnd = sections.map(({ from, bars }) => from + bars).find((end) => end >= next) ?? bars.length;
+      take.stop = next < 0 ? take.stop : Math.max(1, isAgain ? next : sectionEnd);
+    }
+    rewrite();
+    relabel();
+  }
+
+  function stay() {
+    if (!take || !cue) return;
+    setCue(undefined);
+    take.stop = undefined;
+    rewrite();
+    relabel();
   }
 
   function renew() {
@@ -176,7 +250,7 @@ export function createPlayer({ state, bar }: PlayerEvents) {
     rewrite();
   }
 
-  return { start, change, stop, renew, isPlaying: () => take !== undefined };
+  return { start, change, stop, renew, jump, stay, isPlaying: () => take !== undefined };
 }
 
 export type Player = ReturnType<typeof createPlayer>;

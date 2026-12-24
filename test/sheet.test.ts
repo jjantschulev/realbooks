@@ -1,13 +1,17 @@
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
+import { stage } from "../src/music/arrangement.ts";
+import type { Block } from "../src/music/blocks.ts";
 import { hasAlternates, problemsIn, type Chart, type Event } from "../src/music/chart.ts";
 import { setLyrics } from "../src/music/lyrics.ts";
 import { MAJOR_KEYS } from "../src/music/key.ts";
+import { READY, readyMade } from "../src/music/readymade.ts";
 import { transposeChart } from "../src/music/transpose.ts";
 import { annotate } from "../src/sheet/annotate.ts";
 import { engrave, narrowest, read, readChords } from "../src/sheet/engrave.ts";
 import { crowded, overlaps } from "./overlaps.ts";
+import { WALTZ } from "./tunes.ts";
 
 const run = (text: string): Event[] => text.split(" ").map((token) => {
   const [what, duration, flags = ""] = token.split(":");
@@ -44,7 +48,11 @@ const WORDS = Array.from({ length: 40 }, () => "Through some-bod-y's strength I 
 
 const local = existsSync("data/charts") ? readdirSync("data/charts") : [];
 const [shard, shards] = (process.env.SHARD ?? "0/1").split("/").map(Number);
-const charts: Chart[] = [STRESS, CROWDED, ...local.map((file) => JSON.parse(readFileSync(`data/charts/${file}`, "utf8")))].filter((_, at) => at % shards === shard);
+const framed = (chart: Chart, name: string): Chart => {
+  const blocks: Block[] = [{ play: "intro", over: readyMade(chart, READY.intro.Turnaround) }, { play: "head" }, { play: "ending", over: readyMade(chart, READY.ending["Half Step"]) }];
+  return { ...stage(chart, blocks).chart, song: name };
+};
+const charts: Chart[] = [STRESS, CROWDED, framed(STRESS, "stress with an intro and an ending"), framed(WALTZ, "waltz with an intro and an ending"), ...local.map((file) => JSON.parse(readFileSync(`data/charts/${file}`, "utf8")))].filter((_, at) => at % shards === shard);
 const WIDTHS = [58, 78, 100, 135];
 
 for (const chart of charts) {

@@ -1,3 +1,4 @@
+import { ownBars } from "./blocks.ts";
 import type { Bar, Chart, ChordEvent } from "./chart.ts";
 import { isNote } from "./chart.ts";
 import { transposeSymbol } from "./chord.ts";
@@ -28,5 +29,6 @@ export function transposeChart(chart: Chart, to: string): Chart {
       notes: bar.notes.map((event) => (isNote(event) ? { ...event, pitch: moved(event.pitch), ...(event.grace && { grace: event.grace.map(moved) }) } : event)),
     }),
   });
-  return { ...chart, key: to, bars: chart.bars.map(moveBar) };
+  const { arrangement } = chart;
+  return { ...chart, key: to, bars: chart.bars.map(moveBar), ...(arrangement && { arrangement: arrangement.map((block) => (ownBars(block) ? { ...block, over: ownBars(block)!.map(moveBar) } : block)) }) };
 }

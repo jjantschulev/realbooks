@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { chorus, countIn, OPEN } from "../src/band/arrange.ts";
+import { countIn, OPEN, perform } from "../src/band/arrange.ts";
 import { GROOVES, kitFor } from "../src/band/grooves.ts";
 import { KITS } from "../src/band/kits.ts";
 import { tastesOf, CLASSIC } from "../src/band/taste.ts";
+import { passAt, stage } from "../src/music/arrangement.ts";
 import { faultsIn, isNote, JUMPS, lengthOf, meters, problemsIn, slipsIn, writtenPart, type Chart } from "../src/music/chart.ts";
 import { addBars, canEnd, copyMusic, pasteMusic, removeBars, setEnding, setJump, setPickup, setRepeat, setSection, setSign, setSigns } from "../src/music/edit/form.ts";
 import { chordPlaces, eraseChord, naturalChord, rootsIn, writeChord } from "../src/music/edit/chords.ts";
@@ -218,7 +219,7 @@ test("the melody plays with the swing of the band and holds its ties", () => {
   assert.equal(played.at(-1)!.ticks, 1440);
   const pickup = type(setPickup(blank(), 120), at(0), "D5:8").chart;
   const groove = GROOVES[0];
-  const lead = countIn(pickup, { groove, kit: kitFor(groove, KITS[0].id), tempo: 140, tastes: tastesOf(CLASSIC) });
+  const lead = countIn(pickup, { groove, kit: kitFor(groove, KITS[0].id), tempo: 140, tastes: tastesOf(CLASSIC) }, passAt(stage(pickup, [{ play: "head" }]), { block: 0, time: 1 }));
   assert.equal(lead.melody.length, 1);
   assert.ok(lead.melody[0].at > lead.ticks - 240 && lead.melody[0].at < lead.ticks);
 });
@@ -231,9 +232,9 @@ test("new details change the start of the song and keep later signs", () => {
   assert.deepEqual(wrong(next), []);
 });
 
-test("only the bars up to the last written one print and play", () => {
+test("bars after the last written one print empty, and the band plays to the end of the line", () => {
   const chart = withChords("Fm7", "Bb7");
-  assert.equal(writtenPart(chart).bars.length, 2);
+  assert.equal(writtenPart(chart).bars.length, 4);
   assert.equal(writtenPart(blank()).bars.length, 4);
   assert.deepEqual(read(chart).measures.map(({ items }) => items.length), [4, 4, 0, 0]);
   assert.deepEqual(readSketch(chart).measures.map(({ chords }) => chords.length), [1, 1, 0, 0]);
@@ -266,8 +267,10 @@ const PITCHES = ["G3", "C4", "Eb4", "F#4", "G4", "Bb4", "C5", "D5", "F5", "Ab5",
 function play(chart: Chart, seed: number) {
   const groove = GROOVES[seed % GROOVES.length];
   const style = { groove, kit: kitFor(groove, KITS[0].id), tempo: chart.tempo, tastes: tastesOf(CLASSIC) };
-  countIn(chart, style);
-  return chorus(chart, style, seed, { number: 1, last: seed % 2 === 0, carry: OPEN }).passage;
+  const staged = stage(chart, [{ play: "head", times: 2 }, { play: "ending" }]);
+  const passOf = (time: number) => passAt(staged, { block: 0, time });
+  countIn(chart, style, passOf(1));
+  return perform(chart, style, seed, { pass: passOf(1 + (seed % 2)), next: seed % 2 ? undefined : passOf(2), carry: OPEN }).passage;
 }
 function edited(chart: Chart, random: () => number): Chart {
   const pick = <T>(options: readonly T[]) => options[Math.floor(random() * options.length)];

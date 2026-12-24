@@ -1,5 +1,6 @@
 import { KITS } from "./band/kits";
 import { CLASSIC, type Touch } from "./band/taste";
+import type { Block } from "./music/blocks";
 import { savedFolder, savedGroup } from "./saved";
 import { flag, group, isRecord, level, oneOf, when, type Schema } from "./schema";
 import { createStore } from "./storage";
@@ -31,10 +32,9 @@ export const bandSettings = savedGroup("band", {
   drumsTouch: touch(CLASSIC.drums),
   swing: when((value): value is number | undefined => isLevel(value), undefined),
   kit: oneOf(["", ...KITS.map(({ id }) => id)], ""),
-  choruses: when((value): value is number => Number.isInteger(value), 0),
 });
 
-export type Practice = { key?: string; tempo?: number; groove?: string };
+export type Practice = { key?: string; tempo?: number; groove?: string; arrangement?: Block[] };
 export const practice = savedFolder("practice", (value) => (isRecord(value) ? (value as Practice) : undefined));
 
 export const practiceOf = (slug: string): Practice => practice.get(slug) ?? {};

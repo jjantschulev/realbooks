@@ -1,13 +1,15 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { chorus, OPEN, type Carry } from "../src/band/arrange.ts";
+import { OPEN, perform, type Carry } from "../src/band/arrange.ts";
 import type { DrumHit } from "../src/band/drums.ts";
 import { chorusOf } from "../src/band/form.ts";
 import { GROOVES, kitFor } from "../src/band/grooves.ts";
 import { KITS, type Kit } from "../src/band/kits.ts";
 import type { Voice } from "../src/band/phrases.ts";
 import { CHARACTERS, tastesOf, type Touch } from "../src/band/taste.ts";
+import { passAt, stage } from "../src/music/arrangement.ts";
 import type { Chart } from "../src/music/chart.ts";
+import { playOrder } from "../src/music/timeline.ts";
 import { changes, CYCLE, MINOR, RHYTHM, WALTZ } from "./tunes.ts";
 
 const character = (name: string) => CHARACTERS.find((each) => each.name === name)!.touches.drums;
@@ -18,11 +20,13 @@ type Setting = { chart?: Chart; groove?: string; kit?: Kit; tempo?: number; seed
 function drummed(drums: Touch, { chart = RHYTHM, groove = "swing", kit, tempo = 160, seed = 1, choruses = 8 }: Setting = {}): { bars: Bar[]; fills: string[][] } {
   const style = GROOVES.find(({ id }) => id === groove)!;
   const tastes = tastesOf({ bass: at(0.45, 0.45), drums });
-  const { cells } = chorusOf(chart, { last: false });
+  const { cells } = chorusOf(chart, playOrder(chart));
+  const staged = stage(chart, [{ play: "solo", times: 0 }]);
+  const passOf = (time: number) => passAt(staged, { block: 0, time });
   let carry: Carry = OPEN;
   const fills: string[][] = [];
   const bars = Array.from({ length: choruses }, (_, number) => {
-    const made = chorus(chart, { groove: style, kit: kit ?? kitFor(style, ""), tempo, tastes }, seed, { number: number + 1, last: false, carry });
+    const made = perform(chart, { groove: style, kit: kit ?? kitFor(style, ""), tempo, tastes }, seed, { pass: passOf(number + 1), next: passOf(number + 2), carry });
     carry = made.carry;
     fills.push(carry.drums.fills);
     return cells.map((cell): Bar => ({

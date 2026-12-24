@@ -12,7 +12,6 @@ type Options = { now: () => Tune; original: Tune; change: (tune: Partial<Tune>) 
 export type BandPanel = { elements: HTMLElement[]; show: () => void };
 type Shown = { element: HTMLElement; show: () => void };
 
-const CHORUSES = [1, 2, 3, 5, 0].map((value) => ({ name: value ? String(value) : "∞", value }));
 const NAMES: Record<Part, string> = { bass: "Bass", drums: "Drums" };
 const TOUCHES = { bass: "bassTouch", drums: "drumsTouch" } as const;
 const SWITCHES = { bass: "bassOn", drums: "drumsOn" } as const;
@@ -137,7 +136,6 @@ export function bandPanel({ now, original, change, renew }: Options): BandPanel 
       h("div", { className: "tune" },
         row("Tempo", ...stepper({ label: "Tempo", min: 40, max: 320, step: 4, value: tempo, original: original.tempo, change: (tempo) => change({ tempo }) })),
         row("Style", ...choice("Style", GROOVES.map(({ id, name }) => ({ name, value: id })), groove, original.groove, (groove) => change({ groove }))),
-        row("Choruses", segments("Choruses", CHORUSES, bandSettings.get().choruses, (choruses) => set({ choruses }))),
       ),
       h("div", { className: "players" }, bass.element, drums.element),
       more,
