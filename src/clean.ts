@@ -1,5 +1,5 @@
 import type { Song } from "./catalog";
-import { loadChart } from "./charts";
+import { composerOf, loadChart } from "./charts";
 import { h, icon } from "./dom";
 import type { MakeStage, Stage } from "./stage";
 
@@ -29,7 +29,7 @@ export const cleanChart = (song: Song, variation: string | undefined): MakeStage
   return {
     element,
     footer,
-    heading: () => inner?.heading() ?? { title: song.title, subtitle: "Clean Chart" },
+    heading: () => inner?.heading() ?? { title: song.title, subtitle: composerOf(song) ?? "" },
     display: () => inner?.display() ?? { icon: "fit", items: [] },
     versions: () => inner?.versions?.() ?? [{ label: "Clean Chart", leading: icon("chart"), checked: true, select: () => undefined }],
     advance: (direction) => inner?.advance(direction) ?? false,

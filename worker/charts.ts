@@ -16,8 +16,8 @@ const chartOf = async ({ DB }: Env, song: string) => {
 };
 
 export const listCharts: MemberHandler = async ({ env: { DB } }) => {
-  const { results } = await DB.prepare("SELECT song FROM charts ORDER BY song").all<{ song: string }>();
-  return reply({ songs: results.map(({ song }) => song) });
+  const { results } = await DB.prepare("SELECT song, data ->> '$.composer' AS composer FROM charts ORDER BY song").all<{ song: string; composer: string }>();
+  return reply({ songs: Object.fromEntries(results.map(({ song, composer }) => [song, composer])) });
 };
 
 export const getChart: MemberHandler = async ({ env, params: [song], user }) => {
