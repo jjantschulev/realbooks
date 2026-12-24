@@ -91,8 +91,9 @@ export function editor(name: string, { change, reset, select, rename, remove, do
         ...ROOTS.map((each) => key(chordLabel(each), same(onBass ? (bass ?? root) : root, each), () => write(onBass ? { bass: each } : { root: each }))),
         key("/ Bass", onBass, () => ((onBass = !onBass), show({ chart, bar, index, isChanged }))),
       ),
-      h("div", { className: "kinds" }, ...KINDS.map((each) => key(chordLabel(`C${each}`).slice(1) || "major", each === body, () => write({ body: each })))),
+      h("div", { className: "kinds" }, ...[...new Set([...KINDS, body])].map((each) => key(chordLabel(`C${each}`).slice(1) || "major", each === body, () => write({ body: each })))),
     );
+    pad.querySelectorAll(".on").forEach((button) => button.scrollIntoView({ block: "nearest", inline: "center" }));
   }
 
   return { element, show };
