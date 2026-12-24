@@ -28,7 +28,8 @@ export const STRESS: Chart = {
 };
 
 const local = existsSync("data/charts") ? readdirSync("data/charts") : [];
-const charts: Chart[] = [STRESS, ...local.map((file) => JSON.parse(readFileSync(`data/charts/${file}`, "utf8")))];
+const [shard, shards] = (process.env.SHARD ?? "0/1").split("/").map(Number);
+const charts: Chart[] = [STRESS, ...local.map((file) => JSON.parse(readFileSync(`data/charts/${file}`, "utf8")))].filter((_, at) => at % shards === shard);
 const WIDTHS = [58, 78, 100, 135];
 
 for (const chart of charts) {
