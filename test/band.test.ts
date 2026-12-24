@@ -17,7 +17,7 @@ const groove = (id: string) => GROOVES.find((each) => each.id === id)!;
 const styleOf = (id: string, change: Partial<Style> = {}): Style => ({ groove: groove(id), kit: kitFor(groove(id), ""), tempo: 140, tastes: tastesOf(CLASSIC), ...change });
 
 function play(chart: Chart, style: Style, seed: number, choruses = 2): { passages: Passage[]; carry: Carry } {
-  const passages = [countIn(chart)];
+  const passages = [countIn(chart, style)];
   let carry = OPEN;
   for (let number = 1; number <= choruses; number++) {
     const made = chorus(chart, style, seed, { number, last: number === choruses, carry });
@@ -31,7 +31,8 @@ for (const { id, name } of GROOVES) {
   test(`${name} plays every chart inside the form and the range of a bass`, () => {
     charts.forEach((chart, at) => {
       const style = styleOf(id, { tastes: tastesOf(CHARACTERS[at % CHARACTERS.length].touches) });
-      for (const { bass, drums, ticks } of play(chart, style, 7).passages) {
+      for (const { bass, drums, melody, ticks } of play(chart, style, 7).passages) {
+        for (const { at, ticks: length, midi } of melody) assert.ok(at >= 0 && at < ticks && length > 0 && midi > 40 && midi < 100, `${chart.song}: melody note ${midi} at ${at} of ${ticks}`);
         for (const { at, midi, ticks: length, gain } of bass) {
           assert.ok(midi >= 28 && midi <= 55, `${chart.song}: bass note ${midi}`);
           assert.ok(at >= 0 && at < ticks && length > 0, `${chart.song}: bass note at ${at} of ${ticks}`);

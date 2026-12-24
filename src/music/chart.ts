@@ -39,7 +39,7 @@ export type Chart = {
   song: string;
   title: string;
   composer: string;
-  source: { book: string; page: number };
+  source?: { book: string; page: number };
   key: string;
   time: string;
   feel: string;
@@ -48,6 +48,9 @@ export type Chart = {
   bars: Bar[];
 };
 
+export const hasNotes = ({ bars }: Chart) => bars.some(({ notes }) => notes);
+export const writtenBars = ({ bars }: Chart) => bars.findLastIndex(({ notes, chords }) => notes || chords) + 1;
+export const writtenPart = (chart: Chart): Chart => ({ ...chart, bars: chart.bars.slice(0, writtenBars(chart) || undefined) });
 export const hasAlternates = ({ bars }: Chart) => bars.some(({ alternates }) => alternates);
 
 export const isNote = (event: Event): event is Note => "pitch" in event;
@@ -80,13 +83,31 @@ const FIELDS: Record<string, string[]> = {
 
 const rowsOf = ({ chords, alternates }: Bar) => [["chord", chords], ["alternate", alternates]] as const;
 
-const TIME = /^\d{1,2}\/(2|4|8)$/;
+const TIME = /^[1-9]\d?\/(2|4|8)$/;
+const LONGEST: Record<string, number> = { song: 120, title: 120, composer: 160, feel: 60, alternatesNote: 300, section: 24, text: 120 };
+const MOST_BARS = 400;
 
-export function problemsIn(chart: Chart): string[] {
+function checklist() {
   const problems: string[] = [];
   const check = (ok: boolean, where: string, problem: string) => void (ok || problems.push(`${where}: ${problem}`));
-  const known = (value: object, kind: string, where: string) =>
-    Object.keys(value).forEach((field) => check(FIELDS[kind].includes(field), where, `unknown field "${field}"`));
+  return { problems, check };
+}
+
+export function faultsIn(chart: Chart): string[] {
+  try {
+    return readFaults(chart);
+  } catch {
+    return ["chart: it is not readable"];
+  }
+}
+
+function readFaults(chart: Chart): string[] {
+  const { problems, check } = checklist();
+  const text = (value: unknown, field: string, where: string) => check(typeof value === "string" && value.length <= LONGEST[field], where, `"${field}" must be text with at most ${LONGEST[field]} characters`);
+  const known = (value: object, kind: string, where: string) => {
+    check(typeof value === "object" && !Array.isArray(value), where, `a ${kind} must be an object`);
+    Object.entries(value).forEach(([field, content]) => check(FIELDS[kind].includes(field) && content !== null, where, `unknown field "${field}"`));
+  };
   const attempt = (where: string, read: () => unknown) => {
     try {
       read();
@@ -96,17 +117,21 @@ export function problemsIn(chart: Chart): string[] {
   };
 
   known(chart, "chart", "chart");
-  for (const field of ["song", "title", "composer", "feel"] as const) check(typeof chart[field] === "string", "chart", `"${field}" must be text`);
+  for (const field of ["song", "title", "composer", "feel"] as const) text(chart[field], field, "chart");
+  check(chart.title.trim() !== "", "chart", "a song needs a title");
+  if (chart.alternatesNote !== undefined) text(chart.alternatesNote, "alternatesNote", "chart");
   check(isKey(chart.key), "chart", `"${chart.key}" is not a major key name`);
   check(TIME.test(chart.time), "chart", `"${chart.time}" is not a time signature`);
   check(chart.tempo >= 30 && chart.tempo <= 400, "chart", `tempo ${chart.tempo} is out of range`);
-  check(typeof chart.source?.book === "string" && Number.isInteger(chart.source?.page), "chart", "source needs a book and a page");
+  if (chart.source !== undefined) check(typeof chart.source.book === "string" && Number.isInteger(chart.source.page), "chart", "source needs a book and a page");
   check(Array.isArray(chart.bars) && chart.bars.length > 0, "chart", "no bars");
+  check(chart.bars?.length <= MOST_BARS, "chart", `more than ${MOST_BARS} bars`);
   if (problems.length) return problems;
 
   chart.bars.forEach((bar, index) => {
     const where = `bar ${index}`;
     known(bar, "bar", where);
+    for (const field of ["section", "text"] as const) if (bar[field] !== undefined) text(bar[field], field, where);
     if (bar.key !== undefined) check(isKey(bar.key), where, `"${bar.key}" is not a major key name`);
     if (bar.time !== undefined) check(TIME.test(bar.time), where, `"${bar.time}" is not a time signature`);
     if (bar.repeat !== undefined) check(["start", "end", "both"].includes(bar.repeat), where, `unknown repeat "${bar.repeat}"`);
@@ -136,48 +161,74 @@ export function problemsIn(chart: Chart): string[] {
   if (problems.length) return problems;
 
   const timing = meters(chart);
-  const events = chart.bars.flatMap((bar, index) => (bar.notes ?? []).map((event) => ({ event, index })));
   chart.bars.forEach((bar, index) => {
     const where = `bar ${index}`;
     const { ticks, time } = timing[index];
     const full = barTicks(time);
     if (bar.notes) {
       const length = lengthOf(bar.notes);
-      if (bar.pickup) check(length < full, where, "a pickup must be shorter than a bar");
+      if (bar.pickup) check(length > 0 && length < full, where, "a pickup must be shorter than a bar");
       else check(length === full, where, `holds ${length / TICKS} quarter notes, but ${time} needs ${full / TICKS}`);
-      for (const group of tripletGroups(bar.notes.map(({ duration }) => duration))) {
-        const contiguous = group.every((at, i) => i === 0 || at === group[i - 1] + 1);
-        const whole = lengthOf(group.map((at) => bar.notes![at])) % (TICKS / 2) === 0;
-        check(contiguous && whole, where, "has an incomplete triplet");
-      }
     }
     for (const [kind, chords = []] of rowsOf(bar)) chords.forEach(({ beat, symbol }) => check((beat - 1) * TICKS < ticks, where, `${kind} ${symbol} on beat ${beat} is outside the bar`));
   });
-  chart.bars.forEach((bar, index) => {
-    const lands = bar.section || bar.repeat === "start" || bar.repeat === "both" || bar.coda || (bar.ending && chart.bars[index - 1]?.ending !== bar.ending);
-    if (lands && !bar.pickup) check(bar.chords?.[0]?.beat === 1, `bar ${index}`, "a section, repeat, ending or coda must start with a chord on beat 1");
-  });
-  events.forEach(({ event, index }, at) => {
-    if (!isNote(event) || !event.tie) return;
-    const nexts = nextAfterTie(chart, events, at);
-    check(nexts.length > 0 && nexts.some((next) => isNote(next) && next.pitch === event.pitch), `bar ${index}`, `the tie from ${event.pitch} does not reach the same pitch`);
-  });
-  const opens = chart.bars.filter(({ repeat }) => repeat === "start" || repeat === "both").length;
-  const closes = chart.bars.filter(({ repeat }) => repeat === "end" || repeat === "both").length;
-  check(opens <= closes, "form", "a repeat starts but never ends");
-  check(!chart.bars.some(({ toCoda }) => toCoda) || chart.bars.some(({ coda }) => coda), "form", "there is a To Coda but no coda");
-  check(!chart.bars.some(({ jump }) => jump?.startsWith("D.S.")) || chart.bars.some(({ segno }) => segno), "form", "there is a D.S. but no segno");
-  check(!chart.bars.some(({ jump }) => jump?.endsWith("Fine")) || chart.bars.some(({ fine }) => fine), "form", "there is an al Fine but no Fine");
+  const has = (test: (bar: Bar) => unknown) => chart.bars.some((bar) => test(bar));
+  check(!has(({ toCoda }) => toCoda) || has(({ coda }) => coda), "form", "there is a To Coda but no coda");
+  check(!has(({ jump }) => jump?.startsWith("D.S.")) || has(({ segno }) => segno), "form", "there is a D.S. but no segno");
+  check(!has(({ jump }) => jump?.endsWith("Fine")) || has(({ fine }) => fine), "form", "there is an al Fine but no Fine");
   return problems;
 }
 
-function nextAfterTie(chart: Chart, events: { event: Event; index: number }[], at: number): Event[] {
+export function slipsIn(chart: Chart): string[] {
+  const { problems, check } = checklist();
+  chart.bars.forEach(({ notes = [] }, index) => {
+    for (const group of tripletGroups(notes.map(({ duration }) => duration))) {
+      const contiguous = group.every((at, i) => i === 0 || at === group[i - 1] + 1);
+      const whole = lengthOf(group.map((at) => notes[at])) % (TICKS / 2) === 0;
+      check(contiguous && whole, `bar ${index}`, "has an incomplete triplet");
+    }
+  });
+  looseTies(chart).forEach(({ bar, pitch }) => check(false, `bar ${bar}`, `the tie from ${pitch} does not reach the same pitch`));
+  const count = (...signs: Bar["repeat"][]) => chart.bars.filter(({ repeat }) => repeat && signs.includes(repeat)).length;
+  check(count("start", "both") <= count("end", "both"), "form", "a repeat starts but never ends");
+  return problems;
+}
+
+export const lands = (bars: Bar[], index: number) => {
+  const { section, repeat, coda, ending } = bars[index];
+  return section !== undefined || repeat === "start" || repeat === "both" || coda === true || (ending !== undefined && bars[index - 1]?.ending !== ending);
+};
+
+export function problemsIn(chart: Chart): string[] {
+  const faults = faultsIn(chart);
+  if (faults.length) return faults;
+  const { problems, check } = checklist();
+  check(chart.source !== undefined, "chart", "source needs a book and a page");
+  chart.bars.forEach((bar, index) => {
+    if (lands(chart.bars, index) && !bar.pickup) check(bar.chords?.[0]?.beat === 1, `bar ${index}`, "a section, repeat, ending or coda must start with a chord on beat 1");
+  });
+  return [...problems, ...slipsIn(chart)];
+}
+
+type Placed = { event: Event; bar: number; index: number };
+export const eventsIn = ({ bars }: Chart): Placed[] => bars.flatMap(({ notes = [] }, bar) => notes.map((event, index) => ({ event, bar, index })));
+
+export function looseTies(chart: Chart): { bar: number; index: number; pitch: string }[] {
+  const events = eventsIn(chart);
+  return events.flatMap(({ event, bar, index }, at) => {
+    if (!isNote(event) || !event.tie) return [];
+    const reaches = nextAfterTie(chart, events, at).some((next) => isNote(next) && next.pitch === event.pitch);
+    return reaches ? [] : [{ bar, index, pitch: event.pitch }];
+  });
+}
+
+function nextAfterTie(chart: Chart, events: Placed[], at: number): Event[] {
   const next = events[at + 1];
-  const { index } = events[at];
-  const ending = chart.bars[index].repeat === "end" || chart.bars[index].repeat === "both";
-  if (!ending || next?.index === index) return next ? [next.event] : [];
-  let start = index;
+  const { bar } = events[at];
+  const ending = chart.bars[bar].repeat === "end" || chart.bars[bar].repeat === "both";
+  if (!ending || next?.bar === bar) return next ? [next.event] : [];
+  let start = bar;
   while (start > 0 && chart.bars[start].repeat !== "start" && chart.bars[start].repeat !== "both") start--;
-  const back = events.find((candidate) => candidate.index >= start);
+  const back = events.find((candidate) => candidate.bar >= start);
   return [next?.event, back?.event].filter((event) => event !== undefined);
 }

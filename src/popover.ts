@@ -10,10 +10,14 @@ export function createPopovers() {
   const pairs: { button: HTMLElement; panel: HTMLElement }[] = [];
   const quiet: HTMLElement[] = [];
   const openPair = () => pairs.find(({ panel }) => panel.isConnected && !panel.hidden);
-  const close = () => pairs.forEach(({ button, panel }) => {
-    panel.hidden = true;
-    button.classList.remove("open");
-  });
+  function close(): boolean {
+    const wasOpen = openPair() !== undefined;
+    pairs.forEach(({ button, panel }) => {
+      panel.hidden = true;
+      button.classList.remove("open");
+    });
+    return wasOpen;
+  }
   return {
     attach(button: HTMLElement, panel: HTMLElement, onOpen?: () => unknown) {
       panel.hidden = true;

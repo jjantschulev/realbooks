@@ -56,8 +56,8 @@ export const around = (shapes: Shape[]): Box => ({
 });
 
 export function spotsOf(shapes: Shape[]): Map<string, Box> {
-  const spots = new Set(shapes.flatMap(({ spot }) => spot ?? []));
-  return new Map([...spots].map((spot) => [spot, around(shapes.filter((shape) => shape.spot === spot))]));
+  const spots = Map.groupBy(shapes.filter(({ spot }) => spot !== undefined), ({ spot }) => spot!);
+  return new Map([...spots].map(([spot, drawn]) => [spot, around(drawn)]));
 }
 
 export function shift(shape: Shape, dx: number, dy: number): Shape {

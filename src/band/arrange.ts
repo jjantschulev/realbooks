@@ -1,15 +1,16 @@
-import type { Chart } from "../music/chart.ts";
+import { meters, type Chart } from "../music/chart.ts";
 import { TICKS } from "../music/duration.ts";
 import { bassPart, closing, OPENING, type Approach, type BassNote } from "./bass.ts";
 import { drumPart, FRESH, type DrumCarry, type DrumHit } from "./drums.ts";
 import { chorusOf, phrasesOf, type Cell, type Chorus } from "./form.ts";
 import type { FeltCell, Groove } from "./grooves.ts";
 import type { Kit } from "./kits.ts";
+import { melodyPart, type MelodyNote } from "./melody.ts";
 import { clamp, dice, mix } from "./random.ts";
 import type { Tastes } from "./taste.ts";
 
 export type Style = { groove: Groove; kit: Kit; tempo: number; swing?: number; tastes: Tastes };
-export type Passage = { ticks: number; bars: Chorus["bars"]; bass: BassNote[]; drums: DrumHit[] };
+export type Passage = { ticks: number; bars: Chorus["bars"]; bass: BassNote[]; drums: DrumHit[]; melody: MelodyNote[] };
 export type Carry = { bass: Approach; drums: DrumCarry };
 export type Turn = { number: number; last: boolean; carry: Carry };
 export type Resume = { from: number; bass: Approach };
@@ -30,10 +31,13 @@ function feltBy(cells: Cell[], { groove: { feel, lift }, tastes }: Style, seed: 
   });
 }
 
-export function countIn(chart: Chart): Passage {
-  const { beats, unit } = chorusOf(chart, { last: false }).cells[0];
+export function countIn(chart: Chart, style: Style): Passage {
+  const { cells, bpm } = chorusOf(chart, { last: false });
+  const { beats, unit } = cells[0];
+  const ticks = beats * 2 * unit;
+  const pickup = chart.bars[0].pickup ? [{ bar: 0, at: ticks - meters(chart)[0].ticks }] : [];
   const clicks = Array.from({ length: beats * 2 }, (_, beat) => beat).filter((beat) => beat >= beats || beat % 2 === 0);
-  return { ticks: beats * 2 * unit, bars: [], bass: [], drums: clicks.map((beat) => ({ at: beat * unit, voice: "cross", gain: 0.7 })) };
+  return { ticks, bars: [], bass: [], melody: melodyPart(chart, pickup, swingOf(style, bpm(style.tempo))), drums: clicks.map((beat) => ({ at: beat * unit, voice: "cross", gain: 0.7 })) };
 }
 
 export function chorus(chart: Chart, style: Style, seed: number, { number, last, carry }: Turn, resume?: Resume): { passage: Passage; carry: Carry } {
@@ -48,7 +52,7 @@ export function chorus(chart: Chart, style: Style, seed: number, { number, last,
   const drums = drumPart(felt, carry.drums, { ...shared, groove, hands: kit.hands, taste: tastes.drums, arc: arcAt(number), closing: last, dice: thrown(2), take: dice(seed, 3) });
   const [before, latest] = bass.notes.slice(-2);
   return {
-    passage: { ticks, bars, bass: bass.notes, drums: drums.hits },
+    passage: { ticks, bars, bass: bass.notes, drums: drums.hits, melody: melodyPart(chart, bars, shared.swing) },
     carry: { bass: latest ? { pitches: [before?.midi ?? latest.midi, latest.midi], goal: bass.goal } : (resume?.bass ?? carry.bass), drums: drums.carry },
   };
 }
@@ -57,7 +61,7 @@ export function ending(chart: Chart, { groove, tastes }: Style, { bass }: Carry)
   const harmony = chorusOf(chart, { last: true }).cells.at(-1)!.harmony.at(-1);
   const gain = mix(0.3, 0.55, tastes.drums.energy);
   return {
-    ticks: RINGING, bars: [],
+    ticks: RINGING, bars: [], melody: [],
     bass: harmony ? [closing(harmony, bass.goal, RINGING)] : [],
     drums: [{ at: 0, voice: groove.landings === "soft" ? "ride" : "crash", gain }, { at: 0, voice: "kick", gain }],
   };
@@ -65,5 +69,5 @@ export function ending(chart: Chart, { groove, tastes }: Style, { bass }: Carry)
 
 export function splice(playing: Passage, fresh: Passage, from: number): Passage {
   const join = <T extends { at: number }>(before: T[], after: T[]) => [...before.filter(({ at }) => at < from), ...after.filter(({ at }) => at >= from)];
-  return { ...fresh, bass: join(playing.bass, fresh.bass), drums: join(playing.drums, fresh.drums) };
+  return { ...fresh, bass: join(playing.bass, fresh.bass), drums: join(playing.drums, fresh.drums), melody: join(playing.melody, fresh.melody) };
 }

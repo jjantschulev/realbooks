@@ -4,7 +4,7 @@ import { chorus, countIn, ending, OPEN, splice, type Carry, type Passage, type S
 import { createSampler, soundFiles, type BassSound, type Sampler } from "./sampler.ts";
 import { PARTS, type Part } from "./taste.ts";
 
-export type Session = Style & { chart: Chart; choruses: number; bass: BassSound; volumes: Record<Part, number> };
+export type Session = Style & { chart: Chart; choruses: number; bass: BassSound; volumes: Record<Part, number>; melody?: boolean };
 export type PlayerState = "stopped" | "loading" | "playing";
 export type PlayerEvents = { state: (state: PlayerState) => void; bar: (bar: number | undefined, chorus: number) => void };
 
@@ -16,6 +16,13 @@ function openOutput(): Output {
   if (audioSession) audioSession.type = "playback";
   const context = new AudioContext({ latencyHint: "playback" });
   return { context, sampler: createSampler(context) };
+}
+
+const STAGGER = 0.012;
+export function sound(midis: number[]) {
+  const { context, sampler } = (shared ??= openOutput());
+  void context.resume();
+  midis.forEach((midi, at) => sampler.tone({ midi, gain: midis.length > 1 ? 0.55 : 1 }, context.currentTime + at * STAGGER, 0.9));
 }
 
 const AHEAD = 0.45;
@@ -54,10 +61,16 @@ export function createPlayer({ state, bar }: PlayerEvents) {
     const { passage, carry: after } = ends
       ? { passage: ending(session.chart, session, before), carry: before }
       : number === 0
-        ? { passage: countIn(session.chart), carry: before }
+        ? { passage: countIn(session.chart, session), carry: before }
         : chorus(session.chart, session, seed, { number, last, carry: before });
     take = { number, last, ends, passage, before, after, startTick: 0, startTime, heard: -Infinity };
     if (ends) marks.push({ bar: undefined, chorus: number, time: startTime });
+  }
+
+  function beginAt(from: number, startTime: number) {
+    begin(1, startTime);
+    const startTick = take!.passage.bars.find(({ bar }) => bar === from)?.at ?? 0;
+    Object.assign(take!, { startTick, heard: startTick });
   }
 
   function schedule() {
@@ -69,6 +82,7 @@ export function createPlayer({ state, bar }: PlayerEvents) {
       const placed = (part: Part, at: number) => timeOf(take!, at) - (session.tastes[part].lean - 0.5) * LEAN;
       for (const note of due(passage.bass)) output.sampler.bass(note, session.bass, placed("bass", note.at), note.ticks * perTick());
       for (const hit of due(passage.drums)) output.sampler.drum(hit, session.kit, placed("drums", hit.at));
+      if (session.melody) for (const note of due(passage.melody)) output.sampler.tone({ midi: note.midi, gain: 1 }, timeOf(take, note.at), note.ticks * perTick());
       for (const { bar, at } of due(passage.bars)) marks.push({ bar, chorus: number, time: timeOf(take, at) });
       take.heard = Math.max(heard, until);
       if (until <= passage.ticks) return;
@@ -100,7 +114,7 @@ export function createPlayer({ state, bar }: PlayerEvents) {
     bar(undefined, 0);
   }
 
-  async function start(next: Session) {
+  async function start(next: Session, from?: number) {
     output = shared ??= openOutput();
     const { context } = output;
     session = next;
@@ -117,7 +131,8 @@ export function createPlayer({ state, bar }: PlayerEvents) {
     if (attempt !== run) return;
     seed = newSeed();
     take = undefined;
-    begin(0, context.currentTime + 0.4);
+    if (from === undefined || session.chart.bars[from]?.pickup) begin(0, context.currentTime + 0.4);
+    else beginAt(from, context.currentTime + 0.12);
     state("playing");
     schedule();
     timer = window.setInterval(schedule, PULSE);

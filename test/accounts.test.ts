@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { after, before, test } from "node:test";
+import type { D1Database } from "@cloudflare/workers-types";
 import { createTestHarness } from "wrangler";
 import { fakeWhop } from "./fake-whop.ts";
 
@@ -202,19 +203,89 @@ test("everyone sees a variation, only its author changes it", async () => {
   assert.deepEqual(await seen(anna), []);
 });
 
-test("only an admin corrects the original chart and its lyrics", async () => {
+type Chart = typeof CHART;
+type File = { chart: Chart; version: string; author: object | null; editor: object | null; editable: boolean; lyrics: string; variations: { chords: object }[] };
+const open = async (cookie: string, song: string) => (await (await go(`/api/charts/${song}`, { cookie })).json()) as File;
+const send = async (cookie: string, chart: unknown, version: string | null, song = (chart as Chart).song) => {
+  const response = await go(`/api/charts/${song}`, { cookie, method: "PUT", body: JSON.stringify({ chart, version }) });
+  return { status: response.status, ...((await response.json()) as { version?: string; error?: string }) };
+};
+const withBars = (chart: Chart, bars: unknown[]) => ({ ...chart, bars }) as Chart;
+const symbols = ({ bars }: Chart) => bars.map(({ chords }) => chords?.[0].symbol);
+
+test("only an admin corrects a song from the books and its lyrics", async () => {
   const [anna, owner] = [await signIn("anna"), await signIn("owner")];
-  const fix = JSON.stringify({ 0: [{ beat: 1, symbol: "C6" }], 2: [] });
-  const read = async () => (await (await go("/api/charts/test-tune", { cookie: anna })).json()) as { chart: typeof CHART; lyrics: string };
-  for (const [path, body] of [["chords", fix], ["lyrics", "La la la"]]) {
-    assert.equal((await go(`/api/charts/test-tune/${path}`, { cookie: anna, method: "PUT", body })).status, 403);
-    assert.equal((await go(`/api/charts/test-tune/${path}`, { cookie: owner, method: "PUT", body })).status, 204);
+  const { chart, version, editable, author, editor } = await open(anna, "test-tune");
+  assert.deepEqual([editable, author, editor], [false, null, null]);
+  assert.equal((await open(owner, "test-tune")).editable, true);
+  const fixed = withBars(chart, [{ ...chart.bars[0], chords: [{ beat: 1, symbol: "C6" }] }, ...chart.bars.slice(1)]);
+  assert.equal((await send(anna, fixed, version)).status, 403);
+  assert.equal((await send(owner, fixed, version)).status, 200);
+  for (const [cookie, status] of [[anna, 403], [owner, 204]] as const) assert.equal((await go("/api/charts/test-tune/lyrics", { cookie, method: "PUT", body: "La la la" })).status, status);
+  const after = await open(anna, "test-tune");
+  assert.deepEqual(symbols(after.chart), ["C6", undefined, "G7"]);
+  assert.deepEqual([after.lyrics, after.author, after.editor], ["La la la", null, { name: "Owner", picture: null }]);
+  const [first, ...rest] = fixed.bars;
+  const sour = (bar: object) => withBars(fixed, [bar, ...rest]);
+  for (const wrong of [{ ...fixed, song: "other" }, { ...fixed, source: undefined }, { ...fixed, title: " " }, { ...fixed, secret: 1 }, { ...fixed, bars: "none" }, sour({ ...first, chords: [{ beat: 1, symbol: "Hxx" }] }), sour({ ...first, chords: [{ beat: 3, symbol: "C" }, { beat: 2, symbol: "C" }] }), sour({ ...first, notes: [{ pitch: "C5", duration: "h" }] }), null]) {
+    assert.equal((await send(owner, wrong, after.version, "test-tune")).status, 400, JSON.stringify(wrong));
   }
-  const { chart, lyrics } = await read();
-  assert.deepEqual(chart.bars.map(({ chords }) => chords?.[0].symbol), ["C6", undefined, undefined]);
-  assert.deepEqual(chart.bars.map(({ notes }) => notes), CHART.bars.map(({ notes }) => notes));
-  assert.equal(lyrics, "La la la");
-  for (const wrong of [{ 9: [{ beat: 1, symbol: "C" }] }, { 0: [{ beat: 1, symbol: "Hxx" }] }, { 0: [{ beat: 3, symbol: "C" }, { beat: 2, symbol: "C" }] }, { 0: "C" }]) {
-    assert.equal((await go("/api/charts/test-tune/chords", { cookie: owner, method: "PUT", body: JSON.stringify(wrong) })).status, 400, JSON.stringify(wrong));
-  }
+  assert.equal((await go("/api/charts/test-tune", { cookie: owner, method: "DELETE" })).status, 403);
+  assert.equal((await send(owner, { ...fixed, song: "not-a-book-song" }, null)).status, 404);
+});
+
+test("a correction never overwrites a change that it has not seen", async () => {
+  const owner = await signIn("owner");
+  const { chart, version } = await open(owner, "test-tune");
+  const [one, two] = ["Slow", "Fast"].map((feel) => ({ ...chart, feel }));
+  const first = await send(owner, one, version);
+  assert.equal(first.status, 200);
+  assert.deepEqual(await send(owner, two, version), { status: 409, error: "This song changed on another device", version: first.version });
+  assert.equal((await send(owner, one, version)).version, first.version);
+  assert.equal((await send(owner, two, first.version!)).status, 200);
+  assert.equal((await open(owner, "test-tune")).chart.feel, "Fast");
+});
+
+const NEW = { ...CHART, song: "blue-rain-012345", title: "Blue Rain", composer: "", source: undefined, bars: [{}, {}, { barline: "final" }] } as unknown as Chart;
+
+test("anyone makes a song that everyone sees, and only its author or an admin changes it", async () => {
+  const [anna, ben, owner] = [await signIn("anna"), (whop.cast.ben.member = true, await signIn("ben")), await signIn("owner")];
+  const made = await send(anna, NEW, null);
+  assert.equal(made.status, 200);
+  const list = async (cookie: string) => (await (await go("/api/charts", { cookie })).json()) as { songs: object; created: { song: string; mine: boolean }[] };
+  assert.deepEqual((await list(ben)).created, [{ song: NEW.song, title: "Blue Rain", composer: "", style: "Swing", author: { name: "Anna", picture: null }, mine: false }]);
+  assert.equal((await list(anna)).created[0].mine, true);
+  assert.deepEqual(Object.keys((await list(ben)).songs), ["test-tune"]);
+  assert.ok(!JSON.stringify([await list(ben), await open(ben, NEW.song)]).includes("@"));
+  assert.deepEqual([(await open(ben, NEW.song)).editable, (await open(anna, NEW.song)).editable, (await open(owner, NEW.song)).editable], [false, true, true]);
+  assert.equal((await send(ben, { ...NEW, title: "Mine" }, made.version!)).status, 403);
+  assert.equal((await go(`/api/charts/${NEW.song}`, { cookie: ben, method: "DELETE" })).status, 403);
+  assert.equal((await send(owner, { ...NEW, title: "Blue Rain Blues" }, made.version!)).status, 200);
+  const { author, editor } = await open(ben, NEW.song);
+  assert.deepEqual([author, editor], [{ name: "Anna", picture: null }, { name: "Owner", picture: null }]);
+  for (const bars of [[5], [{ notes: null }], [[]], null, []]) assert.equal((await send(anna, { ...NEW, song: "blue-rain-543210", bars }, null)).status, 400, JSON.stringify(bars));
+  assert.equal((await send(anna, { ...NEW, song: "blue-rain-543210", source: CHART.source }, null)).status, 400);
+});
+
+test("variations stay on their chords when the song gets or loses bars", async () => {
+  const [anna, ben] = [await signIn("anna"), await signIn("ben")];
+  const path = `/api/charts/${NEW.song}/variations/9876543210`;
+  assert.equal((await go(path, { cookie: ben, method: "PUT", body: JSON.stringify({ name: "Ben's", chords: { 0: [{ beat: 1, symbol: "Cm7" }], 2: [{ beat: 1, symbol: "F7" }, { beat: 4, symbol: "E7" }] } }) })).status, 204);
+  const { chart, version } = await open(anna, NEW.song);
+  const longer = withBars(chart, [chart.bars[0], {}, {}, ...chart.bars.slice(1)]);
+  const grown = await send(anna, longer, version);
+  const chords = async () => Object.entries((await open(anna, NEW.song)).variations[0].chords).map(([bar, events]) => [bar, events.length]);
+  assert.deepEqual(await chords(), [["0", 1], ["4", 2]]);
+  const waltz = await send(anna, { ...longer, time: "3/4" }, grown.version!);
+  assert.deepEqual(await chords(), [["0", 1]]);
+  assert.equal((await send(anna, withBars({ ...chart, time: "3/4" }, chart.bars.slice(1)), waltz.version!)).status, 200);
+});
+
+test("a deleted song is gone with everything on it", async () => {
+  const [anna, ben] = [await signIn("anna"), await signIn("ben")];
+  await go(`/api/charts/${NEW.song}/lyrics`, { cookie: anna, method: "PUT", body: "La" });
+  assert.equal((await go(`/api/charts/${NEW.song}`, { cookie: anna, method: "DELETE" })).status, 204);
+  assert.equal((await go(`/api/charts/${NEW.song}`, { cookie: ben })).status, 404);
+  for (const table of ["charts", "lyrics", "variations"]) assert.equal(await db.prepare(`SELECT COUNT(*) AS n FROM ${table} WHERE song = ?`).bind(NEW.song).first("n"), 0, table);
+  assert.deepEqual(await send(anna, NEW, "old-version"), { status: 409, error: "This song changed on another device", version: null });
 });

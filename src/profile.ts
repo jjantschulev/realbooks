@@ -1,16 +1,21 @@
 import { account, isAdmin, signedOut } from "./account";
 import { avatar } from "./avatar";
 import { h, icon } from "./dom";
+import { forgetDrafts } from "./drafts";
 import { forgetOffline } from "./offline";
+import { forgetChanges } from "./outbox";
 import { createPopovers, menuItem } from "./popover";
+import { sendEverything } from "./sender";
 import { forget, sync } from "./sync";
 import { toast } from "./toast";
 
 export async function signOut() {
-  await sync();
+  await Promise.all([sync(), sendEverything()]);
   const response = await fetch("/auth/out", { method: "POST" }).catch(() => undefined);
   if (!response?.ok) return toast("You are offline");
   forget();
+  forgetDrafts();
+  forgetChanges();
   await forgetOffline();
   signedOut();
 }

@@ -2,6 +2,7 @@ import { midiOf, parsePitch } from "../music/pitch.ts";
 import type { Part } from "./taste.ts";
 import type { BassNote } from "./bass.ts";
 import type { DrumHit } from "./drums.ts";
+import { strike } from "./keys.ts";
 import type { Kit } from "./kits.ts";
 import measured from "./loudness.json" with { type: "json" };
 import type { Voice } from "./phrases.ts";
@@ -32,6 +33,7 @@ const TOUCH: Record<Voice, Touch> = {
 };
 const BASS_LEVEL = -21.5;
 const DRUMS_LEVEL = 3.5;
+const TONE_LEVEL = 0.14;
 const MASTER = 1.6;
 const HEADROOM = 0.72;
 const RELEASE = 0.06;
@@ -69,6 +71,7 @@ export function createSampler(context: BaseAudioContext) {
   buses.drums.connect(master);
 
   let turn = 0;
+  let tones = new Set<() => void>();
   let sounding: { source: AudioBufferSourceNode; envelope: GainNode; voice: Voice | "bass" }[] = [];
 
   async function fetchSample(file: string): Promise<Sample> {
@@ -127,9 +130,16 @@ export function createSampler(context: BaseAudioContext) {
       const note = sound(best.file, target, "bass", time, 2 ** ((midi - best.midi) / 12));
       if (note) release(note, time + seconds);
     },
+    tone({ midi, gain }: { midi: number; gain: number }, time: number, seconds: number) {
+      const stop = strike(context, master, { midi, gain: gain * TONE_LEVEL }, Math.max(time, context.currentTime), seconds);
+      tones.add(stop);
+      setTimeout(() => tones.delete(stop), (time - context.currentTime + seconds + 0.5) * 1000);
+    },
     volume: (part: Part, value: number) => buses[part].gain.setTargetAtTime(value ** 2, context.currentTime, 0.02),
     silence() {
       sounding.forEach((entry) => release(entry, context.currentTime, 0.12));
+      tones.forEach((stop) => stop());
+      tones = new Set();
     },
   };
 }

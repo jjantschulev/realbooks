@@ -1,5 +1,5 @@
 import { finishSignIn, getMe, showPeople, signOut, startSignIn } from "./account.ts";
-import { deleteVariation, getChart, listCharts, putChords, putLyrics, putVariation } from "./charts.ts";
+import { deleteSong, deleteVariation, getChart, listCharts, putLyrics, putSong, putVariation } from "./charts.ts";
 import { getPage } from "./pages.ts";
 import { refuse } from "./reply.ts";
 import { allow } from "./session.ts";
@@ -30,8 +30,9 @@ const ROUTES: [method: string, path: RegExp, handler: Handler][] = [
   ["GET", /^\/pages\/([a-z0-9-]+)\/(\d+)\.png$/, allow("member", getPage)],
   ["GET", /^\/api\/charts$/, allow("member", listCharts)],
   ["GET", /^\/api\/charts\/([a-z0-9-]+)$/, allow("member", getChart)],
-  ["PUT", /^\/api\/charts\/([a-z0-9-]+)\/chords$/, allow("admin", putChords)],
-  ["PUT", /^\/api\/charts\/([a-z0-9-]+)\/lyrics$/, allow("admin", putLyrics)],
+  ["PUT", /^\/api\/charts\/([a-z0-9-]+)$/, allow("member", putSong)],
+  ["DELETE", /^\/api\/charts\/([a-z0-9-]+)$/, allow("member", deleteSong)],
+  ["PUT", /^\/api\/charts\/([a-z0-9-]+)\/lyrics$/, allow("member", putLyrics)],
   ["PUT", /^\/api\/charts\/([a-z0-9-]+)\/variations\/([a-z0-9-]{8,64})$/, allow("member", putVariation)],
   ["DELETE", /^\/api\/charts\/([a-z0-9-]+)\/variations\/([a-z0-9-]{8,64})$/, allow("member", deleteVariation)],
 ];

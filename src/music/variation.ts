@@ -9,14 +9,6 @@ export type Changes = Record<string, ChordEvent[]>;
 export type Variation = { id: string; name: string; chords: Changes };
 export type SharedVariation = Variation & { author: { name: string; picture: string | null }; mine: boolean };
 
-export const rewriteChords = (chart: Chart, changes: Changes): Chart => ({
-  ...chart,
-  bars: chart.bars.map(({ chords, ...bar }, index): Bar => {
-    const printed = changes[index] ?? chords;
-    return printed?.length ? { ...bar, chords: printed } : bar;
-  }),
-});
-
 export function applyChanges(chart: Chart, changes: Changes): Chart {
   const spans = spansOf(chart);
   const bars = chart.bars.map((bar, index): Bar => {
@@ -42,6 +34,21 @@ export const NAME_LIMIT = 60;
 export function problemsInVariation(chart: Chart, { name, chords }: Omit<Variation, "id">): string[] {
   if (typeof name !== "string" || !name.trim() || name.length > NAME_LIMIT) return [`the name must have 1 to ${NAME_LIMIT} characters`];
   return problemsInChanges(chart, chords);
+}
+
+export function carryChanges(changes: Changes, before: Chart, after: Chart): Changes {
+  const [old, now] = [before.bars.map((bar) => JSON.stringify(bar)), after.bars.map((bar) => JSON.stringify(bar))];
+  const shorter = Math.min(old.length, now.length);
+  const head = old.findIndex((bar, at) => bar !== now[at]);
+  const same = head < 0 ? shorter : Math.min(head, shorter);
+  let tail = 0;
+  while (tail < shorter - same && old.at(-1 - tail) === now.at(-1 - tail)) tail++;
+  const moved = (bar: number) => (bar < old.length - tail ? bar : bar + now.length - old.length);
+  const kept = Object.entries(changes).flatMap(([bar, chords]) => {
+    const to = String(old.length === now.length ? bar : moved(Number(bar)));
+    return problemsInChanges(after, { [to]: chords }).length ? [] : [[to, chords] as const];
+  });
+  return Object.fromEntries(kept);
 }
 
 function problemsInChanges(chart: Chart, chords: Changes): string[] {

@@ -6,7 +6,7 @@ import { MAJOR_KEYS } from "../src/music/key.ts";
 import { ideasFor, replaceChord } from "../src/music/reharm.ts";
 import { spansOf } from "../src/music/timeline.ts";
 import { intervalTo, transposeChart } from "../src/music/transpose.ts";
-import { applyChanges, chordsIn, problemsInVariation, toOriginalKey, toReadingKey } from "../src/music/variation.ts";
+import { applyChanges, chordsIn, problemsInVariation, toOriginalKey, toReadingKey, type Changes } from "../src/music/variation.ts";
 
 const changes = (key: string, text: string): Chart => ({
   song: "x", title: "X", composer: "Y", source: { book: "real-book-1", page: 1 }, key, time: "4/4", feel: "Swing", tempo: 120,
@@ -48,7 +48,8 @@ test("changes made in another key come home", () => {
 test("wrong variations are refused", () => {
   const chart = changes("C", "Cmaj7 | Dm7");
   assert.deepEqual(problemsInVariation(chart, { name: "Mine", chords: { 0: [{ beat: 1, symbol: "Am7" }] } }), []);
-  for (const chords of [{ 9: [{ beat: 1, symbol: "Am7" }] }, { 0: [] }, { 0: [{ beat: 2, symbol: "Am7" }] }, { 0: [{ beat: 1, symbol: "H7" }] }, { 0: [{ beat: 1, symbol: "C" }, { beat: 5, symbol: "D" }] }]) {
+  const refused: Changes[] = [{ 9: [{ beat: 1, symbol: "Am7" }] }, { 0: [] }, { 0: [{ beat: 2, symbol: "Am7" }] }, { 0: [{ beat: 1, symbol: "H7" }] }, { 0: [{ beat: 1, symbol: "C" }, { beat: 5, symbol: "D" }] }];
+  for (const chords of refused) {
     assert.equal(problemsInVariation(chart, { name: "Mine", chords }).length, 1, JSON.stringify(chords));
   }
   assert.equal(problemsInVariation(chart, { name: " ", chords: {} }).length, 1);

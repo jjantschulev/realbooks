@@ -8,4 +8,5 @@ export const FILTERS: Filter[] = [
   ...STYLES.map((style): Filter => ({ name: style.name, group: "style", test: (song) => song.style === style })),
   { name: "Blues", group: "form", test: (song) => song.blues },
   { name: "Clean Charts", group: "source", test: hasChart },
+  { name: "Our Songs", group: "source", test: (song) => song.created !== undefined },
 ];
