@@ -19,7 +19,7 @@ export type Reading = { chart: Chart; annotations: Annotations; measures: Measur
 
 export function read(chart: Chart, annotations: Annotations = {}): Reading {
   const measures = notate(chart);
-  const spacings = measures.map((measure) => spaceOut(measure, annotations.chords));
+  const spacings = measures.map((measure) => spaceOut(measure, annotations));
   const views = chart.bars.map((bar, index) => ({ bar, measure: measures[index], spacing: spacings[index], volta: voltaOf(chart.bars, index) }));
   return { chart, annotations, measures, spacings, views };
 }

@@ -170,7 +170,7 @@ section .list { margin-top: 0; }
 .tone-inside { --tone: var(--inside); } .tone-outside { --tone: var(--outside); }
 .tone-tonic { --tone: var(--tonic); } .tone-predominant { --tone: var(--predominant); } .tone-dominant { --tone: var(--dominant); }
 .tone-secondary { --tone: var(--secondary); } .tone-substitute { --tone: var(--substitute); } .tone-borrowed { --tone: var(--borrowed); }
-.tone-passing, .tone-area { --tone: var(--passing); }
+.tone-passing, .tone-area, .tone-alternate { --tone: var(--passing); }
 .ink svg [class*=tone-] { fill: var(--tone); }
 
 .toolbar {
@@ -212,6 +212,7 @@ section .list { margin-top: 0; }
 .segments { display: flex; background: var(--fill); border-radius: 9px; padding: 2px; }
 .menu.panel .segments button { min-width: 40px; height: 32px; padding: 0 12px; border-radius: 7px; font-size: 15px; text-align: center; }
 .menu.panel .segments .on { background: var(--card); box-shadow: 0 1px 4px rgba(0,0,0,0.15); font-weight: 600; }
+.hint { margin: 0; padding: 0 0 12px; font-size: 13px; color: var(--muted); }
 .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 0 0 12px; font-size: 13px; color: var(--muted); }
 .legend span::before { content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--tone); margin-right: 6px; }
 .keys { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 8px 0; }

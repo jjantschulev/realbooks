@@ -50,7 +50,7 @@ Python runs through `uv run`. Run every command in the root of this repository.
 **Chords**
 - `beat` counts QUARTER NOTES from 1 (in 6/8 the second dotted quarter is beat 2.5). Decide the beat from where the symbol stands relative to the notes below it. Two chords in 4/4 are normally on 1 and 3.
 - A bar where the chord does not change: leave `chords` out (the renderer prints a repeat sign). But always write the chord on beat 1 at the start of a section, repeat, ending, or coda.
-- `optional: true` for chords in parentheses, such as a turnaround `(Am7 D7)`. If a second row of alternate chords stands above the normal chords, take only the normal row.
+- `optional: true` for chords in parentheses, such as a turnaround `(Am7 D7)`. If a second row of alternate chords stands above the normal chords, write that row in `alternates` on the same bar, in the same form as `chords`. The first alternate can start after beat 1. If the page says what the alternates are for ("for solos"), put that in the chart field `alternatesNote`.
 - `symbol`: root + quality + changes + `/bass`. Allowed qualities: *(nothing)* = major triad, `6 69 maj7 maj9 maj13 m m6 m69 m7 m9 m11 m13 mMaj7 mMaj9 m7b5 m9b5 dim dim7 dimMaj7 aug 7 9 11 13`. Then any of: `sus4 sus2 alt b5 #5 b9 #9 #11 b13 add9 add11 add13`.
   Convert: △ △7 maj7 M7 → `maj7` · - mi m → `m` · ø ø7 -7b5 → `m7b5` · ° o °7 dim → `dim7` · + (alone) → `aug` · +7, 7+, 7(#5) → `7#5` · 7(b9) → `7b9` · 7(b9#5) → `7#5b9` · 7(#9#5) → `7#5#9` · sus, 7sus → `7sus4` · 9sus → `9sus4` · -(maj7) → `mMaj7` · 7(+9) → `7#9` · 6/9 → `69` · 7alt → `7alt`. No chord = `N.C.`
 

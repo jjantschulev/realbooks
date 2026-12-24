@@ -1,3 +1,5 @@
+import type { Schema } from "./schema";
+
 export type Store<T> = {
   get(): T;
   set(value: T): void;
@@ -5,17 +7,16 @@ export type Store<T> = {
   subscribe(listener: (value: T) => void): () => void;
 };
 
-export function createStore<T>(name: string, version: number, fallback: T, isValid: (value: unknown) => value is T): Store<T> {
+export function createStore<T>(name: string, version: number, schema: Schema<T>): Store<T> {
   const key = `realbooks.${name}.v${version}`;
   const listeners = new Set<(value: T) => void>();
   let value = read();
 
   function read(): T {
     try {
-      const parsed: unknown = JSON.parse(localStorage.getItem(key) ?? "null");
-      return isValid(parsed) ? parsed : fallback;
+      return schema(JSON.parse(localStorage.getItem(key) ?? "null"));
     } catch {
-      return fallback;
+      return schema(null);
     }
   }
 

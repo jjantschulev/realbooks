@@ -3,6 +3,7 @@ import { BASSES } from "./band/sampler";
 import { choice, row, segments, slider, stepper, toggle } from "./controls";
 import { h } from "./dom";
 import { ROLES } from "./music/analyse";
+import { hasAlternates, type Chart } from "./music/chart";
 import { MAJOR_KEYS, relativeMinor } from "./music/key";
 import { TONES } from "./music/tones";
 import { bandSettings, sheetSettings } from "./settings";
@@ -18,14 +19,16 @@ export function keyPanel(original: string, current: string, choose: (key: string
 
 const legend = (names: Record<string, string>) => h("div", { className: "legend" }, ...Object.entries(names).map(([tone, name]) => h("span", { className: `tone-${tone}` }, name)));
 
-export function analysisPanel() {
-  const { functions, tones } = sheetSettings.get();
-  const set = (change: { functions?: boolean; tones?: boolean }) => sheetSettings.update((state) => ({ ...state, ...change }));
+export function analysisPanel(chart: Chart) {
+  const { functions, tones, alternates } = sheetSettings.get();
+  const set = (change: { functions?: boolean; tones?: boolean; alternates?: boolean }) => sheetSettings.update((state) => ({ ...state, ...change }));
   return [
     row("Chord functions", toggle("Chord functions", functions, (on) => set({ functions: on }))),
     legend(ROLES),
     row("Melody notes", toggle("Melody notes", tones, (on) => set({ tones: on }))),
     legend(TONES),
+    ...(hasAlternates(chart) ? [row("Alternate chords", toggle("Alternate chords", alternates, (on) => set({ alternates: on })))] : []),
+    ...(chart.alternatesNote ? [h("p", { className: "hint" }, chart.alternatesNote)] : []),
   ];
 }
 

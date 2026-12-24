@@ -1,15 +1,16 @@
 import type { Bar } from "../music/chart.ts";
 import { signature } from "../music/key.ts";
-import { chordShapes } from "./chordtext.ts";
+import { ALTERNATE, chordShapes } from "./chordtext.ts";
 import { glyph, measureText, stemAnchor, type GlyphName } from "./metrics.ts";
 import type { Item, Measure } from "./notation.ts";
-import { arc, bar as block, frame, glyphShape, polygon, textShape, type Box, type Role, type Shape } from "./shapes.ts";
+import { arc, bar as block, frame, glyphShape, polygon, shift, textShape, type Box, type Role, type Shape } from "./shapes.ts";
 import { Skyline } from "./skyline.ts";
-import { accidentalWidth, GRACE, graceWidth, NUMERAL, numeralWidth, parenWidth, symbolOf, tailOf, type Spacing } from "./spacing.ts";
+import { accidentalWidth, GRACE, graceWidth, NUMERAL, numeralWidth, parenWidth, symbolOf, tailOf, type Alternate, type Spacing } from "./spacing.ts";
 
 export type Annotations = {
   notes?: Map<string, string>;
   chords?: Map<string, { label: string; tone: string; area?: string }>;
+  alternates?: Map<number, Alternate[]>;
   links?: { from: string; to: string; kind: "pair" | "resolve" }[];
 };
 export type View = { bar: Bar; measure: Measure; spacing: Spacing; volta?: { opens: boolean; closes: boolean } };
@@ -280,7 +281,7 @@ export function drawSystem({ views, widths, lead, left, width, startKey, annotat
   let key = startKey;
   keep(drawLead(lead, left));
 
-  const chordRow: { view: View; at: Map<number, number>; right: number }[] = [];
+  const chordRow: Row = [];
   views.forEach((view, slot) => {
     const { measure, spacing, bar } = view;
     const first = slot === 0;
@@ -349,33 +350,34 @@ export function drawSystem({ views, widths, lead, left, width, startKey, annotat
 }
 
 type Anchor = { key: string; x: number };
+type Row = { view: View; at: Map<number, number>; right: number }[];
+type Group = { key?: string; shapes: Shape[] };
 
-function drawChords(
-  row: { view: View; at: Map<number, number>; right: number }[],
-  skyline: Skyline,
-  keep: (shapes: Shape[]) => void,
-  annotations: Annotations,
-  anchors: Anchor[],
-) {
-  const groups = row.flatMap(({ view, at }, slot): { key?: string; shapes: Shape[] }[] => {
-    const { measure } = view;
+function drawChords(row: Row, skyline: Skyline, keep: (shapes: Shape[]) => void, annotations: Annotations, anchors: Anchor[]) {
+  const normal = row.flatMap(({ view: { measure }, at }, slot): Group[] => {
     if (measure.repeatsChord && slot > 0) return [{ shapes: [glyphShape("chord", "repeatBar", at.get(0)!, 0, { scale: 0.8 })] }];
     return measure.chords.map(({ chord, tick, symbol, parens }) => {
       const key = `${measure.index}:${chord}`;
-      return { key, shapes: chordShapes(symbol, parens, at.get(tick)!, 0, annotations.chords?.get(key)?.tone) };
+      return { key, shapes: chordShapes(symbol, at.get(tick)!, { parens, tone: annotations.chords?.get(key)?.tone }) };
     });
   });
-  if (!groups.length) return;
+  const alternate = row.flatMap(({ view: { measure }, at }): Group[] =>
+    (annotations.alternates?.get(measure.index) ?? []).map(({ tick, symbol }) => ({ shapes: chordShapes(symbol, at.get(tick)!, { scale: ALTERNATE, tone: "alternate" }) })),
+  );
+  const extents = drawRow(normal, skyline, keep);
+  normal.forEach(({ key }, at) => key && anchors.push({ key, x: extents[at].left }));
+  drawRow(alternate, skyline, keep);
+}
+
+function drawRow(groups: Group[], skyline: Skyline, keep: (shapes: Shape[]) => void) {
   const extents = groups.map(({ shapes }) => ({
     left: Math.min(...shapes.map(({ box }) => box.left)),
     right: Math.max(...shapes.map(({ box }) => box.right)),
     bottom: Math.max(...shapes.map(({ box }) => box.bottom)),
   }));
   const baseline = Math.min(-1.5, ...extents.map(({ left, right, bottom }) => skyline.above(left - 0.2, right + 0.2) - CLEAR - bottom));
-  groups.forEach(({ key, shapes }, at) => {
-    keep(shapes.map((shape) => ({ ...shape, y: baseline + shape.y, box: { ...shape.box, top: shape.box.top + baseline, bottom: shape.box.bottom + baseline } })));
-    if (key) anchors.push({ key, x: extents[at].left });
-  });
+  groups.forEach(({ shapes }) => keep(shapes.map((shape) => shift(shape, 0, baseline))));
+  return extents;
 }
 
 function drawSection(section: string, left: number, skyline: Skyline, keep: (shapes: Shape[]) => void) {
