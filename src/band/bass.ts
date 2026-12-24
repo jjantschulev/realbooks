@@ -1,204 +1,163 @@
-import type { Chord, Family } from "../music/chord.ts";
 import { pitchClass } from "../music/pitch.ts";
-import type { Cell } from "./form.ts";
-import { pick, spice, type Random } from "./random.ts";
+import { inBeat } from "./clock.ts";
+import { createEar, tonesOf, type Ear, type Place, type Step } from "./ear.ts";
+import { PEDAL, strokesOf, type FigureBook, type Wish } from "./figures.ts";
+import { phrasesOf, type Cell, type Harmony } from "./form.ts";
+import type { FeltCell } from "./grooves.ts";
+import { REACH, sampleLine } from "./line.ts";
+import { mix, pick, suits, type Random } from "./random.ts";
 
 export type BassNote = { at: number; ticks: number; midi: number; gain: number };
-type Step = { tone: string; at: number; length: number };
-type Moment = { chord: Chord; fresh: boolean; motion: number | null; phraseEnd: boolean };
-type Rule = { name: string; beats: number; steps: Step[]; weight: number; out?: number; when?: (moment: Moment) => boolean };
-export type BassBook = Rule[];
+export type BassTaste = Ear & { busy: number; pedal: number };
+export type BassOptions = { taste: BassTaste; swing: number; bpm: number; dice: (...keys: number[]) => Random };
+export type Approach = { pitches: [number, number]; goal?: number };
 
-const LOWEST = 28;
-const HIGHEST = 52;
-const MEMORY = 8;
+export const LOWEST = 28;
+export const HIGHEST = 55;
+export const OPENING: Approach = { pitches: [36, 38] };
 
-const quarters = (tones: string): Step[] => tones.split(" ").map((tone, at) => ({ tone, at, length: 0.94 }));
-const timed = (text: string): Step[] =>
-  text.split(" ").map((token) => {
-    const [tone, at, length] = token.split("@").flatMap((part) => part.split(":"));
-    return { tone, at: Number(at) - 1, length: Number(length) };
+type Slot = Step & { at: number; unit: number; ticks: number; gain: number; beat: number; cell: number; walks: boolean; symbol: string };
+type Plan = { figures: FigureBook; held?: FigureBook; pedal?: number };
+
+function pedalFor(span: Cell[], next: Harmony | undefined): number | undefined {
+  if (!next) return undefined;
+  const pitch = (next.tonic + 7) % 12;
+  const last = span.at(-1)!.harmony.at(-1);
+  const resolves = pitchClass(next.chord.root) === next.tonic || (last && pitchClass(last.chord.root) === pitch);
+  if (!resolves) return undefined;
+  return span.every(({ harmony }) => harmony.every(({ fits }) => fits[pitch] !== "outside")) ? pitch : undefined;
+}
+
+function plansOf(cells: FeltCell[], following: Harmony | undefined, { taste, dice }: BassOptions): Plan[] {
+  const phrases = phrasesOf(cells);
+  const wanted = { out: taste.melodic, energy: taste.busy };
+  return phrases.flatMap((phrase, number) => {
+    const random = dice(number, 1);
+    const { figures, held } = phrase[0].feel;
+    const next = phrases[number + 1]?.[0].harmony[0] ?? following;
+    const length = [2, 1].find((size) => phrase.length > size * 2 && pedalFor(phrase.slice(-size), next) !== undefined) ?? 0;
+    const pedal = random() < taste.pedal * 0.6 && length ? pedalFor(phrase.slice(-length), next) : undefined;
+    const sizes = held ? [...new Set(figures.map(({ beats }) => beats))] : [];
+    const plan: Plan = { figures, held: sizes.map((beats) => pick(figures.filter((figure) => figure.beats === beats), ({ weight, ...character }) => weight * suits(character, wanted), random)) };
+    return phrase.map((_, at) => (pedal !== undefined && at >= phrase.length - length ? { figures: PEDAL, pedal } : plan));
   });
+}
 
-const fresh = ({ fresh }: Moment) => fresh;
-const held = ({ fresh }: Moment) => !fresh;
-const moves = (...semitones: number[]) => (moment: Moment) => moment.motion !== null && semitones.includes(moment.motion);
-const isDominant = ({ chord }: Moment) => chord.family === "dominant";
-const isBright = ({ chord }: Moment) => chord.family === "major" || chord.family === "dominant";
-const isMinor = ({ chord }: Moment) => chord.family === "minor";
+function slotsOf(cells: FeltCell[], following: Harmony | undefined, options: BassOptions): Slot[] {
+  const { taste, swing, dice } = options;
+  const wanted = { out: taste.melodic, energy: taste.busy };
+  const plans = plansOf(cells, following, options);
+  const harmonies = cells.flatMap(({ harmony }) => harmony);
+  const slots: Slot[] = [];
+  const add = (cell: FeltCell, plan: Plan, beat: number, length: number, wish: Wish, accent: boolean, random: Random) => {
+    const at = cell.at + inBeat(beat, swing) * cell.unit;
+    const now = harmonies.findLastIndex((each) => each.at <= at + 0.01);
+    const harmony = wish === "next" ? (harmonies[now + 1] ?? following ?? harmonies[now]) : harmonies[now];
+    if (!harmony) return;
+    const last = slots.at(-1);
+    if (last) last.ticks = Math.min(last.ticks, at - last.at);
+    const arrives = plan.pedal === undefined && last?.symbol !== harmony.symbol;
+    const onBeat = beat % 1 === 0;
+    const place: Place = arrives ? (beat === 0 ? "change" : "midChange") : beat === 0 ? "held" : beat === 2 && cell.beats > 3 ? "third" : beat === 1 ? "second" : "lead";
+    const level = accent ? 0.98 : !onBeat ? 0.72 : beat % 2 === 1 ? 0.92 : 0.88;
+    slots.push({
+      at, unit: cell.unit, ticks: length * cell.unit, gain: level * (0.97 + random() * 0.06), beat, cell: cell.index, walks: plan.pedal === undefined && cell.feel.walks === true, symbol: harmony.symbol,
+      wish, place, arrives, tones: tonesOf(harmony), downbeat: beat === 0, opens: beat !== 0 || cell.place ? undefined : cell.index ? "phrase" : "form", pedal: plan.pedal,
+    });
+  };
+  cells.forEach((cell, index) => {
+    const { at, beats, unit, harmony, place } = cell;
+    if (!harmony.length) return;
+    const plan = plans[index];
+    const random = dice(cell.index, 2);
+    const halves = beats === 4 && harmony.length > 1 && harmony.some((each) => each.at === at + 2 * unit) && plan.pedal === undefined ? [2, 2] : [beats];
+    halves.reduce((offset, size) => {
+      const varies = place % 4 === 3;
+      const options = plan.figures.filter((figure) => figure.beats === size);
+      const held = plan.held?.find((figure) => figure.beats === size);
+      const figure = held && !varies ? held : pick(options, ({ weight, ...character }) => weight * suits(character, varies && held ? { ...wanted, out: wanted.out + 0.2 } : wanted), random);
+      const strokes = strokesOf(figure.hits).map((stroke) => ({ ...stroke, beat: stroke.beat + offset }));
+      const changes = plan.pedal === undefined ? harmony.map((each) => (each.at - at) / unit).filter((beat) => beat >= offset && beat < offset + size) : [];
+      const missing = changes.filter((beat) => !strokes.some((stroke) => stroke.beat === beat) && (beat > offset || !strokes.some(({ wish }) => wish === "next")));
+      const inserted = missing.map((beat) => ({ beat, length: 0.92, wish: "free" as Wish, accent: false }));
+      [...strokes, ...inserted].sort((a, b) => a.beat - b.beat).forEach((stroke) => add(cell, plan, stroke.beat, stroke.length, stroke.wish, stroke.accent, random));
+      return offset + size;
+    }, 0);
+  });
+  slots.forEach((slot, at) => {
+    const next = slots[at + 1];
+    if (!slot.arrives && !slot.downbeat && next?.arrives) slot.place = "lead";
+  });
+  return slots;
+}
 
-export const WALKING: BassBook = [
-  { name: "arpeggio, then a half step from below", beats: 4, steps: quarters("1 3 5 n-1"), weight: 5, when: fresh },
-  { name: "arpeggio, then a half step from above", beats: 4, steps: quarters("1 3 5 n+1"), weight: 5, when: fresh },
-  { name: "scale up", beats: 4, steps: quarters("1 2 3 n-1"), weight: 5, when: fresh },
-  { name: "scale up to the fourth", beats: 4, steps: quarters("1 2 3 3+1"), weight: 7, when: (moment) => fresh(moment) && moves(5)(moment) && isBright(moment) },
-  { name: "chromatic walk up a fourth", beats: 4, steps: quarters("1 2 3 n-1"), weight: 7, when: (moment) => fresh(moment) && moves(5)(moment) && isMinor(moment) },
-  { name: "scale down", beats: 4, steps: quarters("8 7 6 5"), weight: 5, when: (moment) => fresh(moment) && moves(5, 7)(moment) },
-  { name: "scale down, then an approach", beats: 4, steps: quarters("8 7 5 n+1"), weight: 4, when: fresh },
-  { name: "root, fifth, octave", beats: 4, steps: quarters("1 5 8 n-1"), weight: 3, when: fresh },
-  { name: "fifth and third", beats: 4, steps: quarters("1 5 3 n+1"), weight: 3, when: fresh },
-  { name: "octave drop", beats: 4, steps: quarters("8 1 5 n-1"), weight: 1.5, out: 0.2, when: fresh },
-  { name: "sixth on top", beats: 4, steps: quarters("1 3 5 6"), weight: 3, when: (moment) => fresh(moment) && isBright(moment) },
-  { name: "root, fifth, sixth, fifth", beats: 4, steps: quarters("1 5 6 5"), weight: 1.5, when: (moment) => fresh(moment) && isBright(moment) },
-  { name: "double approach from below", beats: 4, steps: quarters("1 5 n-2 n-1"), weight: 3, out: 0.15, when: fresh },
-  { name: "double approach from above", beats: 4, steps: quarters("1 3 n+2 n+1"), weight: 3, out: 0.15, when: fresh },
-  { name: "enclosure", beats: 4, steps: quarters("1 5 n+1 n-1"), weight: 2, out: 0.3, when: fresh },
-  { name: "enclosure the other way", beats: 4, steps: quarters("1 3 n-1 n+1"), weight: 1.5, out: 0.35, when: fresh },
-  { name: "dominant of the next chord", beats: 4, steps: quarters("1 3 5 n+7"), weight: 2, when: fresh },
-  { name: "tritone colour", beats: 4, steps: quarters("1 7 5-1 n+1"), weight: 1.5, out: 0.5, when: (moment) => fresh(moment) && isDominant(moment) },
-  { name: "chromatic climb", beats: 4, steps: quarters("1 1+1 2 2+1"), weight: 2, out: 0.4, when: (moment) => fresh(moment) && moves(4, 5)(moment) },
-  { name: "start on the third", beats: 4, steps: quarters("3 5 8 n-1"), weight: 1, out: 0.6, when: (moment) => fresh(moment) && !moment.phraseEnd },
-  { name: "pedal", beats: 4, steps: quarters("1 1 1 n-1"), weight: 1, out: 0.45, when: fresh },
-  { name: "repeated notes", beats: 4, steps: quarters("1 1 5 5"), weight: 1.2, out: 0.2, when: fresh },
-  { name: "skip on two", beats: 4, steps: timed("1@1:.9 3@2:.55 3@2.5:.35 5@3:.9 n-1@4:.9"), weight: 1.5, out: 0.25, when: fresh },
-  { name: "skip into the next bar", beats: 4, steps: timed("1@1:.9 5@2:.9 3@3:.9 n+1@4:.55 n+1@4.5:.35"), weight: 1.5, out: 0.25, when: fresh },
-  { name: "second bar: from the fifth down", beats: 4, steps: quarters("5 3 2 n+1"), weight: 4, when: held },
-  { name: "second bar: from the octave down", beats: 4, steps: quarters("8 7 5 3"), weight: 4, when: held },
-  { name: "second bar: from the fifth up", beats: 4, steps: quarters("5 6 7 n-1"), weight: 3, when: held },
-  { name: "second bar: from the third", beats: 4, steps: quarters("3 5 8 n-1"), weight: 3, when: held },
-  { name: "second bar: root and approach", beats: 4, steps: quarters("1 5 n-2 n-1"), weight: 4, when: held },
-  { name: "second bar: high and chromatic", beats: 4, steps: quarters("7 6 5 5-1"), weight: 1.5, out: 0.4, when: held },
-  { name: "root and approach from below", beats: 2, steps: quarters("1 n-1"), weight: 4 },
-  { name: "root and approach from above", beats: 2, steps: quarters("1 n+1"), weight: 5 },
-  { name: "root and fifth", beats: 2, steps: quarters("1 5"), weight: 3 },
-  { name: "root and third", beats: 2, steps: quarters("1 3"), weight: 4 },
-  { name: "octave", beats: 2, steps: quarters("8 1"), weight: 0.8, out: 0.2 },
-  { name: "waltz arpeggio", beats: 3, steps: quarters("1 3 5"), weight: 5 },
-  { name: "waltz approach from below", beats: 3, steps: quarters("1 5 n-1"), weight: 4 },
-  { name: "waltz approach from above", beats: 3, steps: quarters("1 3 n+1"), weight: 4 },
-  { name: "waltz scale", beats: 3, steps: quarters("1 2 3"), weight: 3 },
-  { name: "waltz double approach", beats: 3, steps: quarters("1 n-2 n-1"), weight: 2, out: 0.2 },
-  { name: "waltz long root", beats: 3, steps: timed("1@1:1.9 5@3:.9"), weight: 3 },
-  { name: "waltz fall", beats: 3, steps: quarters("8 7 5"), weight: 2, when: held },
-  { name: "one beat", beats: 1, steps: quarters("1"), weight: 1 },
-];
-
-export const TWO_FEEL: BassBook = [
-  { name: "root and fifth", beats: 4, steps: timed("1@1:1.9 5@3:1.9"), weight: 6 },
-  { name: "root and lower fifth", beats: 4, steps: timed("1@1:1.9 5-12@3:1.9"), weight: 4 },
-  { name: "root and third", beats: 4, steps: timed("1@1:1.9 3@3:1.9"), weight: 2 },
-  { name: "root, fifth and approach", beats: 4, steps: timed("1@1:1.9 5@3:.9 n-1@4:.9"), weight: 4 },
-  { name: "root, fifth and approach from above", beats: 4, steps: timed("1@1:1.9 5@3:.9 n+1@4:.9"), weight: 4 },
-  { name: "octave", beats: 4, steps: timed("1@1:1.9 8@3:1.9"), weight: 2, out: 0.1 },
-  { name: "pickup", beats: 4, steps: timed("1@1:1.9 5@3:1.4 n-1@4.5:.45"), weight: 3 },
-  { name: "walk up", beats: 4, steps: quarters("1 2 3 n-1"), weight: 1.5, out: 0.2 },
-  { name: "long root", beats: 2, steps: timed("1@1:1.9"), weight: 6 },
-  { name: "root and approach", beats: 2, steps: timed("1@1:1.4 n-1@2.5:.45"), weight: 2 },
-  { name: "waltz root", beats: 3, steps: timed("1@1:2.8"), weight: 4 },
-  { name: "waltz root and fifth", beats: 3, steps: timed("1@1:1.9 5@3:.9"), weight: 4 },
-  { name: "one beat", beats: 1, steps: quarters("1"), weight: 1 },
-];
-
-export const BOSSA: BassBook = [
-  { name: "root and fifth", beats: 4, steps: timed("1@1:1.4 5@2.5:.5 5@3:1.4 1@4.5:.5"), weight: 6 },
-  { name: "low fifth", beats: 4, steps: timed("1@1:1.4 5-12@2.5:.5 5-12@3:1.4 1@4.5:.5"), weight: 5 },
-  { name: "fifth and octave", beats: 4, steps: timed("1@1:1.4 5@2.5:.5 8@3:1.4 5@4.5:.5"), weight: 2 },
-  { name: "approach", beats: 4, steps: timed("1@1:1.4 5@2.5:.5 5@3:1.4 n-1@4.5:.5"), weight: 3 },
-  { name: "third", beats: 4, steps: timed("1@1:1.4 3@2.5:.5 5@3:1.4 n+1@4.5:.5"), weight: 1.5, out: 0.25 },
-  { name: "half bar", beats: 2, steps: timed("1@1:1.4 5@2.5:.5"), weight: 4 },
-  { name: "half bar with approach", beats: 2, steps: timed("1@1:1.4 n+1@2.5:.5"), weight: 2 },
-  { name: "three beats", beats: 3, steps: timed("1@1:1.4 5@2.5:.5 5@3:.9"), weight: 1 },
-  { name: "one beat", beats: 1, steps: quarters("1"), weight: 1 },
-];
-
-export const TUMBAO: BassBook = [
-  { name: "tumbao", beats: 4, steps: timed("1@1:1.3 5@2.5:1.3 n@4:.9"), weight: 5 },
-  { name: "tumbao with octave", beats: 4, steps: timed("1@1:1.3 5@2.5:1.3 8@4:.9"), weight: 3 },
-  { name: "calypso", beats: 4, steps: timed("1@1:1.4 3@2.5:.5 5@3:.9 5@4:.9"), weight: 3 },
-  { name: "half bar", beats: 2, steps: timed("1@1:1.3 5@2.5:.5"), weight: 1 },
-  { name: "three beats", beats: 3, steps: timed("1@1:1.4 5@2.5:.5 8@3:.9"), weight: 1 },
-  { name: "one beat", beats: 1, steps: quarters("1"), weight: 1 },
-];
-
-export const GROOVE: BassBook = [
-  { name: "root and octave", beats: 4, steps: timed("1@1:.9 1@2.5:.4 8@3:.4 7@3.5:.4 5@4.5:.4"), weight: 4 },
-  { name: "syncopated root", beats: 4, steps: timed("1@1:.7 1@2:.3 5@2.5:.4 7@3.5:.9 8@4.5:.4"), weight: 4 },
-  { name: "simple", beats: 4, steps: timed("1@1:1.4 1@2.5:.9 5@3.5:.9 n-1@4.5:.4"), weight: 4 },
-  { name: "half bar", beats: 2, steps: timed("1@1:.9 5@2.5:.4"), weight: 1 },
-  { name: "three beats", beats: 3, steps: timed("1@1:1.4 5@2.5:.4 7@3:.9"), weight: 1 },
-  { name: "one beat", beats: 1, steps: quarters("1"), weight: 1 },
-];
-
-const SCALES: Record<Family, number[]> = {
-  major: [0, 2, 4, 5, 7, 9, 11],
-  dominant: [0, 2, 4, 5, 7, 9, 10],
-  minor: [0, 2, 3, 5, 7, 9, 10],
-  "half-diminished": [0, 1, 3, 5, 6, 8, 10],
-  diminished: [0, 2, 3, 5, 6, 8, 9],
+const landingOn = ({ symbol, ...harmony }: Harmony, last: Slot): Step => {
+  const arrives = last.symbol !== symbol;
+  return { wish: "free", place: arrives ? "change" : "held", arrives, tones: tonesOf({ symbol, ...harmony }), opens: "form", downbeat: true };
 };
 
-function toneAbove(chord: Chord, degree: number): number {
-  if (degree === 8) return 12;
-  if (degree === 5) return chord.core.find((tone) => tone >= 6 && tone <= 8) ?? 7;
-  if (degree === 3 && chord.sus) return 5;
-  return SCALES[chord.family][degree - 1];
-}
+const OFF_BEATS = [0.25, 0.23, 0.21, 0.31];
+const shareOfOffBeats = (bpm: number) => (bpm < 120 ? 0.25 : bpm < 150 ? 0.195 : bpm < 180 ? 0.13 : bpm < 205 ? 0.09 : 0.06);
+const eagerness = (busy: number) => (busy < 0.45 ? mix(0.1, 1, busy / 0.45) : mix(1, 2, (busy - 0.45) / 0.55));
 
-function realise(steps: Step[], chord: Chord, root: number, next: number): number[] {
-  return steps.map(({ tone }) => {
-    const [, base, change = "0"] = tone.match(/^(n|\d)([+-]\d+)?$/)!;
-    return (base === "n" ? next : root + toneAbove(chord, Number(base))) + Number(change);
-  });
-}
+const isLeading = (from: number, to: number) => [1, 11].includes(Math.abs(to - from) % 12) && Math.abs(to - from) !== 1;
 
-const octavesOf = (pc: number) => Array.from({ length: 6 }, (_, octave) => pc + 12 * octave).filter((midi) => midi >= LOWEST && midi <= HIGHEST);
-const nearest = (pc: number, to: number) => octavesOf(pc).reduce((best, midi) => (Math.abs(midi - to) < Math.abs(best - to) ? midi : best));
-
-function smoothness(line: number[], previous: number, next: number): number {
-  if (line.some((midi) => midi < LOWEST || midi > HIGHEST + 3)) return 0;
-  const leaps = [previous, ...line, next].slice(1).map((midi, at) => Math.abs(midi - [previous, ...line][at]));
-  const middle = line.reduce((sum, midi) => sum + midi, 0) / line.length;
-  return Math.exp(-leaps.reduce((sum, leap) => sum + Math.max(0, leap - 4) * 0.12, 0) - (leaps[0] === 0 ? 0.5 : 0) - Math.abs(middle - 38) * 0.05);
-}
-
-const bassPc = (chord: Chord) => pitchClass(chord.bass ?? chord.root);
-
-export const lastNote = (chord: Chord, ticks: number): BassNote => ({ at: 0, ticks, midi: octavesOf(bassPc(chord))[0], gain: 0.9 });
-
-export type BassOptions = { book: BassBook; adventure: number; swing: number; random: Random };
-
-export function bassLine(cells: Cell[], following: Cell | undefined, { book, adventure, swing, random }: BassOptions): BassNote[] {
-  const stretches = cells.flatMap((cell) => cell.harmony.map((harmony) => ({ ...harmony, cell })));
-  const goal = following?.harmony[0]?.chord ?? null;
-  const notes: BassNote[] = [];
-  let previous = 38;
-  let recent: { rule: Rule; line: string }[] = [];
-  let bars = 0;
-  const freshness = (rule: Rule, line: number[]) => (recent[0]?.rule === rule && rule.beats > 2 ? 0.3 : 1) * (recent.some((played) => played.line === line.join()) ? 0.25 : 1);
-  stretches.forEach(({ chord, at, ticks, cell }, index) => {
-    if (!chord) return;
-    const next = stretches[index + 1]?.chord ?? goal ?? chord;
-    bars = stretches[index - 1]?.chord === chord ? bars + 1 : 0;
-    const { unit } = cell;
-    const moment: Moment = { chord, fresh: bars % 2 === 0, motion: next === chord ? null : (pitchClass(next.root) - pitchClass(chord.root) + 12) % 12, phraseEnd: cell.phraseEnd };
-    let left = Math.round(ticks / unit);
-    let start = at;
-    while (left > 0) {
-      const beats = [4, 3, 2, 1].find((size) => size <= left)!;
-      const rules = book.filter((rule) => rule.beats === beats && (chord.bass ? rule.steps[0].tone === "1" : rule.when?.(moment) ?? true));
-      const options = (rules.length ? rules : book.filter((rule) => rule.beats === beats)).flatMap((rule) =>
-        octavesOf(bassPc(chord)).map((root) => {
-          const target = nearest(bassPc(next), root);
-          const line = realise(rule.steps, chord.bass ? { ...chord, core: [0, 7] } : chord, root, target);
-          return { rule, line, target, weight: spice(rule, adventure) * smoothness(line, previous, target) * freshness(rule, line) };
-        }),
-      );
-      const { rule, line } = pick(options, ({ weight }) => weight, random);
-      rule.steps.forEach(({ at: beat, length }, step) => {
-        const whole = Math.floor(beat);
-        const isOff = beat !== whole;
-        notes.push({
-          at: start + (whole + (isOff ? swing : 0)) * unit,
-          ticks: length * unit,
-          midi: line[step],
-          gain: (isOff ? 0.72 : whole === 0 ? 0.95 : 0.86) + random() * 0.08,
-        });
-      });
-      previous = line.at(-1)!;
-      recent = [{ rule, line: line.join() }, ...recent].slice(0, MEMORY);
-      start += beats * unit;
-      left -= beats;
+function offBeats(slots: Slot[], line: number[], { taste, swing, bpm, dice }: BassOptions): BassNote[] {
+  const recent = OFF_BEATS.map(() => [-9, -9]);
+  return slots.flatMap((slot, at): BassNote[] => {
+    const next = slots[at + 1];
+    const { beat, cell, unit, tones } = slot;
+    if (!next || !slot.walks || !next.walks || slot.pedal !== undefined || next.at - slot.at !== unit) return [];
+    const [pitch, target] = [line[at], line[at + 1]];
+    const random = dice(cell, 3 + beat);
+    const isChord = (midi: number) => !["scale", "outside"].includes(tones[midi % 12]);
+    const below = Array.from({ length: Math.max(0, pitch - target - 1) }, (_, step) => pitch - 1 - step).filter(isChord);
+    if (pitch >= 45 && pitch - target >= 5 && below.length >= 2 && bpm < 200 && random() < 0.4 * taste.busy ** 2) {
+      const [first, second] = [below[0], below.at(-1)!];
+      if (!isLeading(second, target)) return [[first, 1 / 3], [second, 2 / 3]].map(([midi, part]) => ({ at: slot.at + part * unit, ticks: unit * 0.3, midi, gain: 0.56 }));
     }
+    const repeats = recent[beat][0] === cell - 1 && recent[beat][1] === cell - 2;
+    if (repeats || random() >= shareOfOffBeats(bpm) * 4 * OFF_BEATS[beat] * eagerness(taste.busy)) return [];
+    const isPassing = tones[pitch % 12] === "outside";
+    const options = Array.from({ length: 17 }, (_, step) => pitch - 9 + step).filter((midi) => midi >= LOWEST && midi <= HIGHEST && (midi === pitch || (!isPassing && isChord(midi))) && Math.abs(target - midi) <= REACH && !isLeading(midi, target));
+    if (!options.length) return [];
+    const midi = pick(options, (option) => {
+      const size = Math.abs(option - pitch);
+      return (size === 0 ? 0.6 : size >= 3 && size <= 7 ? 1 : 0.35) * (option < pitch ? 1.6 : 1) * (option === target ? 0.3 : 1);
+    }, random);
+    recent[beat] = [cell, recent[beat][0]];
+    return [{ at: slot.at + inBeat(0.5, swing) * unit, ticks: unit * 0.3, midi, gain: 0.55 }];
   });
-  return notes;
 }
+
+export type BassPart = { notes: BassNote[]; goal?: number };
+
+export function bassPart(cells: FeltCell[], following: Harmony | undefined, { pitches, goal }: Approach, options: BassOptions, from = 0): BassPart {
+  const slots = slotsOf(cells, following, options).filter(({ at }) => at >= from - 1);
+  if (!slots.length) return { notes: [], goal };
+  const steps: Step[] = [...slots, ...(following ? [landingOn(following, slots.at(-1)!)] : [])];
+  const ear = createEar(options.taste);
+  const isFixed = goal !== undefined && slots[0].downbeat && ear.note(steps[0], goal) > 0;
+  const line = sampleLine({
+    steps: steps.length, lowest: LOWEST, highest: HIGHEST, before: pitches, random: options.dice(Math.round(from), 9),
+    note: (step, pitch) => (step === 0 && isFixed ? Number(pitch === goal) : ear.note(steps[step], pitch)),
+    move: (step, low, high) => (step === 0 && isFixed ? 1 : ear.move(steps[step - 1], steps[step], low, high)),
+    turn: (step, first, second) => ear.turn(steps, step, first, second),
+  });
+  const extras = offBeats(slots, line, options);
+  const notes = [...slots.map(({ at, ticks, gain }, step) => ({ at, ticks, gain, midi: line[step] })), ...extras].sort((a, b) => a.at - b.at);
+  notes.forEach((note, at) => {
+    const next = notes[at + 1];
+    if (!next) return;
+    const gap = next.midi === note.midi ? slots[0].unit * 0.1 : 0;
+    note.ticks = Math.min(note.ticks, next.at - note.at - gap);
+  });
+  return { notes, goal: following && line.at(-1) };
+}
+
+export const closing = ({ chord, fits, ...rest }: Harmony, goal: number | undefined, ticks: number): BassNote => {
+  const tones = tonesOf({ chord, fits, ...rest });
+  const roots = Array.from({ length: 13 }, (_, step) => LOWEST + step).filter((midi) => tones[midi % 12] === "root");
+  return { at: 0, ticks, midi: goal !== undefined && tones[goal % 12] === "root" ? goal : roots[0], gain: 0.9 };
+};
+

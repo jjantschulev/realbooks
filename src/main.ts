@@ -9,10 +9,13 @@ import { importDeviceData } from "./import";
 import { CHART, favourites, placeOf, remember, type Opened } from "./library";
 import { keepOffline, registerOffline } from "./offline";
 import { pager } from "./pager";
+import { bandSettings, practice } from "./settings";
 import { persistStorage } from "./storage";
 import { startSync } from "./sync";
 import { toast } from "./toast";
 import { viewer } from "./viewer";
+
+const CALM = 1500;
 
 const app = document.getElementById("app")!;
 
@@ -88,8 +91,12 @@ function start(catalog: Catalog) {
   window.addEventListener("popstate", render);
   render();
 
-  const keep = () => void keepOffline(catalog).catch((error) => console.error("Some songs are not kept offline", error));
-  favourites.subscribe(keep);
+  let waiting = 0;
+  const keep = () => {
+    clearTimeout(waiting);
+    waiting = window.setTimeout(() => void keepOffline(catalog).catch((error) => console.error("Some songs are not kept offline", error)), CALM);
+  };
+  [favourites, bandSettings, practice].forEach((store) => store.subscribe(keep));
   onCharted(keep);
   keep();
 }
