@@ -1,5 +1,6 @@
 import { avatar } from "./avatar";
-import { search, type Catalog, type Song } from "./catalog";
+import type { Catalog, Song } from "./catalog";
+import { search } from "./search";
 import { hasChart, onCharted } from "./charts";
 import { h, icon } from "./dom";
 import { FILTERS, type Filter } from "./filters";

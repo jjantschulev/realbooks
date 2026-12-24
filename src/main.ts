@@ -1,6 +1,7 @@
 import "./styles.css";
 import { isIn, onAccount, refreshAccount } from "./account";
-import { loadCatalog, slugify, type Catalog, type Song } from "./catalog";
+import { loadCatalog, type Catalog, type Song } from "./catalog";
+import { slugify } from "./search";
 import { chartsReady, hasChart, onCharted, refreshCharted } from "./charts";
 import { cleanChart } from "./clean";
 import { saveSong } from "./drafts";
