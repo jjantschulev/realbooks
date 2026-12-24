@@ -1,16 +1,17 @@
 import type { Song } from "./catalog";
 import type { Chart } from "./music/chart";
 import type { Changes, SharedVariation, Variation } from "./music/variation";
-import { strings } from "./schema";
+import { isRecord, when } from "./schema";
 import { createStore } from "./storage";
 
 export type SongChart = { chart: Chart; variations: SharedVariation[]; lyrics: string };
 
-const charted = createStore("charts", 1, strings);
+const charted = createStore("charts", 2, when((value): value is Record<string, string> => isRecord(value), {}));
 
 export const onCharted = charted.subscribe;
-export const chartedSlugs = charted.get;
-export const hasChart = (song: Song) => charted.get().includes(song.slug);
+export const chartedSlugs = () => Object.keys(charted.get());
+export const composerOf = (song: Song): string | undefined => charted.get()[song.slug];
+export const hasChart = (song: Song) => composerOf(song) !== undefined;
 
 export const chartPath = (path: string) => `/api/charts${path && `/${path}`}`;
 
@@ -21,11 +22,11 @@ async function request(path: string, options?: RequestInit): Promise<Response> {
 }
 
 export async function refreshCharted() {
-  const { songs } = (await (await request("")).json()) as { songs: string[] };
-  if (songs.join() !== charted.get().join()) charted.set(songs);
+  const { songs } = (await (await request("")).json()) as { songs: Record<string, string> };
+  if (JSON.stringify(songs) !== JSON.stringify(charted.get())) charted.set(songs);
 }
 
-export const chartsReady = () => (charted.get().length ? Promise.resolve() : refreshCharted().catch(() => undefined));
+export const chartsReady = () => (chartedSlugs().length ? Promise.resolve() : refreshCharted().catch(() => undefined));
 
 export const loadChart = async (slug: string) => (await (await request(slug)).json()) as SongChart;
 

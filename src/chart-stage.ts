@@ -8,11 +8,11 @@ import type { Song } from "./catalog";
 import { removeVariation, saveChords, saveLyrics, saveVariation, type SongChart } from "./charts";
 import { h, icon } from "./dom";
 import { editor, plainHeading, variationHeading } from "./editor";
-import { hasAlternates, meters, type Chart, type ChordEvent } from "./music/chart";
+import { spot } from "./music/changes";
+import { hasAlternates, type Chart, type ChordEvent } from "./music/chart";
 import { setLyrics } from "./music/lyrics";
-import { spansOf } from "./music/timeline";
 import { intervalTo, transposeChart } from "./music/transpose";
-import { applyChanges, rewriteChords, toOriginalKey, toReadingKey, type Changes, type SharedVariation, type Variation } from "./music/variation";
+import { applyChanges, chordsIn, rewriteChords, toOriginalKey, toReadingKey, type Changes, type SharedVariation, type Variation } from "./music/variation";
 import { scanImage } from "./pager";
 import { bandPanel, keyPanel, layersPanel, minorOf, prettyKey } from "./panels";
 import { menuItem } from "./popover";
@@ -22,6 +22,7 @@ import { annotate } from "./sheet/annotate";
 import { read } from "./sheet/engrave";
 import { printToFit, printToWidth, type Print } from "./sheet/fit";
 import { toSvg } from "./sheet/paint";
+import { spotsOf, type Box } from "./sheet/shapes";
 import type { MakeStage } from "./stage";
 import { toast } from "./toast";
 import { wordsEditor } from "./words";
@@ -43,6 +44,8 @@ export const chartStage = (song: Song, file: SongChart, startVariation: string |
   let playing: number | undefined;
   let chart: Chart;
   let print: Print;
+  let symbols: Map<string, Box>;
+  let untouched: { id: string; from: string | undefined } | undefined;
 
   const ink = h("div", { className: "ink" });
   const playhead = h("div", { className: "playhead", hidden: true });
@@ -88,25 +91,25 @@ export const chartStage = (song: Song, file: SongChart, startVariation: string |
     const reading = read(chart, { ...(tones && { notes: marks.notes }), ...(functions && { chords: marks.chords, links: marks.links }), ...(alternates && { alternates: marks.alternates }), ...(lyrics && { lyrics: setLyrics(chart, words).lyrics }) });
     print = mode === "fill" ? printToWidth(reading, size.width) : printToFit(reading, size);
     const { page, space, margin } = print;
+    symbols = spotsOf(page.shapes);
     ink.innerHTML = toSvg(page, margin);
     paper.style.width = `${(page.width + margin.x * 2) * space}px`;
     paper.style.height = `${(page.height + margin.y * 2) * space}px`;
     point();
   }
 
-  const placeOver = (element: HTMLElement, bar: number | undefined, above: number, below: number) => {
-    const box = bar === undefined ? undefined : print.page.bars.get(bar);
+  const placeOver = (element: HTMLElement, box: Box | undefined, around: { x: number; y: number }) => {
     element.hidden = !box;
     if (!box) return;
     const { space, margin } = print;
-    const [left, top] = [(box.left + margin.x) * space, (box.top + margin.y - above) * space];
-    Object.assign(element.style, { transform: `translate(${left}px, ${top}px)`, width: `${(box.right - box.left) * space}px`, height: `${(box.bottom - box.top + above + below) * space}px` });
+    const [left, top] = [(box.left + margin.x - around.x) * space, (box.top + margin.y - around.y) * space];
+    Object.assign(element.style, { transform: `translate(${left}px, ${top}px)`, width: `${(box.right - box.left + around.x * 2) * space}px`, height: `${(box.bottom - box.top + around.y * 2) * space}px` });
   };
 
   function point() {
     if (!print) return;
-    placeOver(playhead, playing, 1, 1);
-    placeOver(selection, editing ? selected.bar : undefined, 5.2, 1.4);
+    placeOver(playhead, playing === undefined ? undefined : print.page.bars.get(playing), { x: 0, y: 1 });
+    placeOver(selection, editing && (symbols.get(spot(selected.bar, selected.index)) ?? print.page.bars.get(selected.bar)), { x: 0.6, y: 0.5 });
   }
 
   function follow(bar: number | undefined) {
@@ -158,10 +161,11 @@ export const chartStage = (song: Song, file: SongChart, startVariation: string |
     practise({ key: value });
   })));
   popovers.attach(analysis, analysisMenu, () => analysisMenu.replaceChildren(...layersPanel(chart, { exist: words.trim() !== "", ...(isAdmin() && { edit: write }) })));
+  const editable = () => (chosen ? variation()!.mine : isAdmin());
+  const editCurrent = () => (!editable() ? create() : edit(chosen ? variationDraft() : originalDraft()));
   popovers.attach(pencil, pencilMenu, () => {
     if (!chosen && isAdmin()) return true;
-    if (variation()?.mine) edit(variationDraft());
-    else create();
+    editCurrent();
     return false;
   });
   const tools = [play, band, h("span", { className: "gap" }), keys, analysis, pencil, bandMenu, keyMenu, analysisMenu, pencilMenu];
@@ -183,6 +187,7 @@ export const chartStage = (song: Song, file: SongChart, startVariation: string |
 
   function update(change: Partial<Variation>) {
     const next = { ...variation()!, ...change };
+    untouched = undefined;
     variations = variations.map((each) => (each.id === next.id ? next : each));
     variationSaver.put(next);
   }
@@ -190,7 +195,7 @@ export const chartStage = (song: Song, file: SongChart, startVariation: string |
   function choose(id: string | undefined) {
     save();
     chosen = id;
-    finish();
+    close();
     moved({ chart: true, variation: id });
     compose();
     label();
@@ -202,9 +207,10 @@ export const chartStage = (song: Song, file: SongChart, startVariation: string |
     while (names.has(`Variation ${number}`)) number++;
     const { name, picture } = account()!;
     const made: SharedVariation = { id: crypto.randomUUID(), name: `Variation ${number}`, chords: { ...variation()?.chords }, author: { name, picture }, mine: true };
+    const from = untouched ? untouched.from : chosen;
     variations = [...variations, made];
     choose(made.id);
-    update({});
+    untouched = { id: made.id, from };
     edit(variationDraft());
   }
 
@@ -290,6 +296,14 @@ export const chartStage = (song: Song, file: SongChart, startVariation: string |
   }
 
   function finish() {
+    const unused = untouched;
+    close();
+    if (unused) choose(unused.from);
+  }
+
+  function close() {
+    variations = variations.filter(({ id }) => id !== untouched?.id);
+    untouched = undefined;
     editing = undefined;
     host.element.classList.remove("editing");
     host.footer.replaceChildren(...tools);
@@ -304,16 +318,23 @@ export const chartStage = (song: Song, file: SongChart, startVariation: string |
     point();
   }
 
+  const within = ({ left, right, top, bottom }: Box, [x, y]: number[], room: number) => x > left - room && x < right + room && y > top - room && y < bottom + room;
+
   pane.addEventListener("click", (event) => {
-    if (!editing) return;
     const { left, top } = paper.getBoundingClientRect();
     const { space, margin, page } = print;
-    const [x, y] = [(event.clientX - left) / space - margin.x, (event.clientY - top) / space - margin.y];
-    const near = [...page.bars].filter(([bar, box]) => !chart.bars[bar].pickup && x >= box.left && x <= box.right && y > box.top - 7 && y < box.bottom + 5);
-    const [bar, box] = near.sort(([, a], [, b]) => Math.abs(y - a.top) - Math.abs(y - b.top))[0] ?? [];
-    if (bar === undefined || !box) return;
-    const tick = ((x - box.left) / (box.right - box.left)) * meters(chart)[bar].ticks;
-    select(bar, Math.max(0, spansOf(chart)[bar].findLastIndex(({ at }) => at <= tick)));
+    const point = [(event.clientX - left) / space - margin.x, (event.clientY - top) / space - margin.y];
+    const symbol = [...symbols].find(([, box]) => within(box, point, 0.8))?.[0];
+    if (symbol) {
+      const [bar, index] = symbol.split(":").map(Number);
+      if (!editing) editCurrent();
+      return select(bar, index);
+    }
+    if (!editing) return;
+    const bar = [...page.bars].find(([at, box]) => !chart.bars[at].pickup && within({ ...box, top: box.top - 4 }, point, 1))?.[0];
+    if (bar === undefined) return;
+    const passed = chordsIn(chart, bar).findLastIndex((_, index) => (symbols.get(spot(bar, index))?.left ?? Infinity) <= point[0]);
+    select(bar, Math.max(0, passed));
   });
 
   const resized = new ResizeObserver(() => draw());
@@ -337,7 +358,7 @@ export const chartStage = (song: Song, file: SongChart, startVariation: string |
   return {
     element: host.element,
     footer: host.footer,
-    heading: () => ({ title: song.title, subtitle: [variation()?.name ?? "Clean Chart", variation()?.mine === false && variation()!.author.name].filter(Boolean).join(" · ") }),
+    heading: () => ({ title: song.title, subtitle: [original.composer, variation()?.name, variation()?.mine === false && variation()!.author.name].filter(Boolean).join(" · ") }),
     display() {
       const { mode } = sheetDisplay.get();
       return { icon: mode, items: SHEET_MODES.map((option) => ({ label: MODES[option], leading: icon(option), checked: option === mode, select: () => (sheetDisplay.set({ mode: option }), label()) })) };

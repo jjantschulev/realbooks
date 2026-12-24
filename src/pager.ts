@@ -1,5 +1,6 @@
 import { pagePath, type Book } from "./books";
 import type { Catalog, Scan } from "./catalog";
+import { composerOf } from "./charts";
 import { h, icon } from "./dom";
 import { DISPLAY_MODES, scanDisplay, type DisplayMode } from "./settings";
 import type { MakeStage } from "./stage";
@@ -59,7 +60,10 @@ export const pager = (catalog: Catalog, scan: Scan, startPage: number): MakeStag
 
   return {
     element,
-    heading: () => ({ title: (catalog.scanAt(book, current) ?? scan).song.title, subtitle: `${book.name} · ${current} of ${book.pages}` }),
+    heading() {
+      const { song } = catalog.scanAt(book, current) ?? scan;
+      return { title: song.title, subtitle: composerOf(song) ?? `${book.name} · ${current} of ${book.pages}` };
+    },
     display: () => ({
       icon: mode(),
       items: DISPLAY_MODES.map((option) => ({ label: MODES[option], leading: icon(option), checked: option === mode(), select: () => scanDisplay.set({ mode: option }) })),

@@ -3,9 +3,9 @@ import { glyph, measureText, type GlyphName } from "./metrics.ts";
 export type Box = { left: number; top: number; right: number; bottom: number };
 export type Role =
   | "staff" | "ledger" | "barline" | "clef" | "signature" | "time" | "head" | "stem" | "beam" | "flag" | "accidental" | "dot" | "rest" | "tie" | "tuplet"
-  | "mark" | "chord" | "section" | "volta" | "roadmap" | "text" | "numeral" | "lyric" | "link" | "credit";
+  | "mark" | "chord" | "section" | "volta" | "roadmap" | "text" | "numeral" | "lyric" | "link";
 type Ink = { kind: "glyph"; name: GlyphName; scale: number } | { kind: "text"; text: string; size: number } | { kind: "path"; path: string };
-export type Shape = { role: Role; box: Box; x: number; y: number; ink: Ink; tone?: string };
+export type Shape = { role: Role; box: Box; x: number; y: number; ink: Ink; tone?: string; spot?: string };
 
 const n = (value: number) => Number(value.toFixed(3));
 
@@ -48,6 +48,16 @@ export function arc(role: Role, from: [number, number], to: [number, number], he
   const top = Math.min(y1, y2) + Math.min(0, height);
   const bottom = Math.max(y1, y2) + Math.max(0, height);
   return { role, x: 0, y: 0, tone, ink: { kind: "path", path }, box: { left: x1, top, right: x2, bottom } };
+}
+
+export const around = (shapes: Shape[]): Box => ({
+  left: Math.min(...shapes.map(({ box }) => box.left)), top: Math.min(...shapes.map(({ box }) => box.top)),
+  right: Math.max(...shapes.map(({ box }) => box.right)), bottom: Math.max(...shapes.map(({ box }) => box.bottom)),
+});
+
+export function spotsOf(shapes: Shape[]): Map<string, Box> {
+  const spots = new Set(shapes.flatMap(({ spot }) => spot ?? []));
+  return new Map([...spots].map((spot) => [spot, around(shapes.filter((shape) => shape.spot === spot))]));
 }
 
 export function shift(shape: Shape, dx: number, dy: number): Shape {

@@ -4,7 +4,7 @@ import type { Lyrics, Syllable } from "../music/lyrics.ts";
 import { ALTERNATE, chordShapes } from "./chordtext.ts";
 import { glyph, measureText, stemAnchor, type GlyphName } from "./metrics.ts";
 import type { Item, Measure } from "./notation.ts";
-import { arc, bar as block, frame, glyphShape, polygon, shift, textShape, type Box, type Role, type Shape } from "./shapes.ts";
+import { arc, around, bar as block, frame, glyphShape, polygon, shift, textShape, type Box, type Role, type Shape } from "./shapes.ts";
 import { Skyline } from "./skyline.ts";
 import { accidentalWidth, centreOf, GRACE, graceWidth, LYRIC, lyricWidth, NUMERAL, numeralWidth, parenWidth, symbolOf, tailOf, type Alternate, type Spacing } from "./spacing.ts";
 
@@ -358,10 +358,10 @@ type Group = { key?: string; shapes: Shape[] };
 
 function drawChords(row: Row, skyline: Skyline, keep: (shapes: Shape[]) => void, annotations: Annotations, anchors: Anchor[]) {
   const normal = row.flatMap(({ view: { measure }, at }, slot): Group[] => {
-    if (measure.repeatsChord && slot > 0) return [{ shapes: [glyphShape("chord", "repeatBar", at.get(0)!, 0, { scale: 0.8 })] }];
+    if (measure.repeatsChord && slot > 0) return [{ shapes: [{ ...glyphShape("chord", "repeatBar", at.get(0)!, 0, { scale: 0.8 }), spot: `${measure.index}:0` }] }];
     return measure.chords.map(({ chord, tick, symbol, parens }) => {
       const key = `${measure.index}:${chord}`;
-      return { key, shapes: chordShapes(symbol, at.get(tick)!, { parens, tone: annotations.chords?.get(key)?.tone }) };
+      return { key, shapes: chordShapes(symbol, at.get(tick)!, { parens, tone: annotations.chords?.get(key)?.tone }).map((shape) => ({ ...shape, spot: key })) };
     });
   });
   const alternate = row.flatMap(({ view: { measure }, at }): Group[] =>
@@ -373,11 +373,7 @@ function drawChords(row: Row, skyline: Skyline, keep: (shapes: Shape[]) => void,
 }
 
 function drawRow(groups: Group[], skyline: Skyline, keep: (shapes: Shape[]) => void) {
-  const extents = groups.map(({ shapes }) => ({
-    left: Math.min(...shapes.map(({ box }) => box.left)),
-    right: Math.max(...shapes.map(({ box }) => box.right)),
-    bottom: Math.max(...shapes.map(({ box }) => box.bottom)),
-  }));
+  const extents = groups.map(({ shapes }) => around(shapes));
   const baseline = Math.min(-1.5, ...extents.map(({ left, right, bottom }) => skyline.above(left - 0.2, right + 0.2) - CLEAR - bottom));
   groups.forEach(({ shapes }) => keep(shapes.map((shape) => shift(shape, 0, baseline))));
   return extents;
