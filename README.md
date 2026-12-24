@@ -10,7 +10,7 @@ Each module only knows the ones above it.
 
 | Folder | Job | Main entry |
 | --- | --- | --- |
-| `src/music` | The chart format, chords, keys, transposition, harmonic analysis, reharmonisation ideas | `chart.ts` |
+| `src/music` | The chart format, chords, keys, transposition, harmonic analysis, reharmonisation ideas, words under notes | `chart.ts` |
 | `src/sheet` | Turns a chart into an SVG page and keeps every symbol apart | `engrave.ts`, `fit.ts` |
 | `src/band` | Turns a chart into a bass line and drums, and plays them | `arrange.ts`, `player.ts` |
 | `src/*.ts` | The app: home, viewer, chart screen, editor, offline storage | `main.ts` |
@@ -32,7 +32,11 @@ Each module only knows the ones above it.
 
 `transcribe/BRIEF.md` describes every field. A variation stores only the bars whose chords changed, always in the original key.
 
-Charts are not in this repository. They live in D1, and `data/charts/` is a local copy that git ignores.
+Charts and lyrics are not in this repository. They live in D1, and `data/charts/` is a local copy that git ignores.
+
+## Lyrics
+
+The app stores the words of a song as plain text, one phrase on each line. `lyrics.ts` puts one syllable under each note. In the text, `-` splits a word and `_` holds a word for one more note.
 
 ## Commands
 

@@ -1,3 +1,4 @@
+import { LYRICS_LIMIT } from "../src/music/lyrics.ts";
 import type { Chart } from "../src/music/chart.ts";
 import { problemsInVariation, type Variation } from "../src/music/variation.ts";
 import type { Env, Handler } from "./index.ts";
@@ -17,12 +18,13 @@ export const listCharts: Handler = async ({ DB }) => {
 };
 
 export const getChart: Handler = async (env, [song]) => {
-  const [chart, { results }] = await Promise.all([
+  const [chart, lyrics, { results }] = await Promise.all([
     chartOf(env, song),
+    env.DB.prepare("SELECT text FROM lyrics WHERE song = ?").bind(song).first<string>("text"),
     env.DB.prepare("SELECT id, name, chords FROM variations WHERE song = ? ORDER BY created_at, id").bind(song).all<{ id: string; name: string; chords: string }>(),
   ]);
   if (!chart) return reply({ error: "This song has no clean chart yet" }, 404);
-  return reply({ chart, variations: results.map(({ id, name, chords }): Variation => ({ id, name, chords: JSON.parse(chords) })) });
+  return reply({ chart, lyrics: lyrics ?? "", variations: results.map(({ id, name, chords }): Variation => ({ id, name, chords: JSON.parse(chords) })) });
 };
 
 export const putVariation: Handler = async (env, [song, id], request) => {
@@ -41,6 +43,14 @@ export const putVariation: Handler = async (env, [song, id], request) => {
 
 export const deleteVariation: Handler = async ({ DB }, [song, id]) => {
   await DB.prepare("DELETE FROM variations WHERE id = ? AND song = ?").bind(id, song).run();
+  return new Response(null, { status: 204 });
+};
+
+export const putLyrics: Handler = async (env, [song], request) => {
+  const [text, chart] = await Promise.all([request.text(), chartOf(env, song)]);
+  if (!chart) return reply({ error: "This song has no clean chart yet" }, 404);
+  if (text.length > LYRICS_LIMIT) return reply({ error: "These lyrics are too long" }, 413);
+  await env.DB.prepare("INSERT INTO lyrics (song, text) VALUES (?1, ?2) ON CONFLICT (song) DO UPDATE SET text = ?2, updated_at = CURRENT_TIMESTAMP").bind(song, text).run();
   return new Response(null, { status: 204 });
 };
 

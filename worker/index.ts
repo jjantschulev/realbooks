@@ -1,4 +1,4 @@
-import { deleteVariation, getChart, listCharts, putVariation } from "./charts.ts";
+import { deleteVariation, getChart, listCharts, putLyrics, putVariation } from "./charts.ts";
 import { getPage } from "./pages.ts";
 
 export interface Env {
@@ -14,6 +14,7 @@ const ROUTES: [method: string, path: RegExp, handler: Handler][] = [
   ["GET", /^\/pages\/([a-z0-9-]+)\/(\d+)\.png$/, getPage],
   ["GET", /^\/api\/charts$/, listCharts],
   ["GET", /^\/api\/charts\/([a-z0-9-]+)$/, getChart],
+  ["PUT", /^\/api\/charts\/([a-z0-9-]+)\/lyrics$/, putLyrics],
   ["PUT", /^\/api\/charts\/([a-z0-9-]+)\/variations\/([a-z0-9-]{8,64})$/, putVariation],
   ["DELETE", /^\/api\/charts\/([a-z0-9-]+)\/variations\/([a-z0-9-]{8,64})$/, deleteVariation],
 ];

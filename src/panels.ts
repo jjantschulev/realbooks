@@ -19,9 +19,9 @@ export function keyPanel(original: string, current: string, choose: (key: string
 
 const legend = (names: Record<string, string>) => h("div", { className: "legend" }, ...Object.entries(names).map(([tone, name]) => h("span", { className: `tone-${tone}` }, name)));
 
-export function analysisPanel(chart: Chart) {
-  const { functions, tones, alternates } = sheetSettings.get();
-  const set = (change: { functions?: boolean; tones?: boolean; alternates?: boolean }) => sheetSettings.update((state) => ({ ...state, ...change }));
+export function layersPanel(chart: Chart, words: { exist: boolean; edit: () => void }) {
+  const { functions, tones, alternates, lyrics } = sheetSettings.get();
+  const set = (change: Partial<Record<"functions" | "tones" | "alternates" | "lyrics", boolean>>) => sheetSettings.update((state) => ({ ...state, ...change }));
   return [
     row("Chord functions", toggle("Chord functions", functions, (on) => set({ functions: on }))),
     legend(ROLES),
@@ -29,6 +29,13 @@ export function analysisPanel(chart: Chart) {
     legend(TONES),
     ...(hasAlternates(chart) ? [row("Alternate chords", toggle("Alternate chords", alternates, (on) => set({ alternates: on })))] : []),
     ...(chart.alternatesNote ? [h("p", { className: "hint" }, chart.alternatesNote)] : []),
+    row("Lyrics",
+      h("button", { className: "text", textContent: words.exist ? "Edit" : "Add", ariaLabel: "Edit lyrics", onclick: words.edit }),
+      toggle("Lyrics", lyrics, (on) => {
+        set({ lyrics: on });
+        if (on && !words.exist) words.edit();
+      }),
+    ),
   ];
 }
 

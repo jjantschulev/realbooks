@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { hasAlternates, problemsIn, type Chart, type Event } from "../src/music/chart.ts";
+import { setLyrics } from "../src/music/lyrics.ts";
 import { MAJOR_KEYS } from "../src/music/key.ts";
 import { transposeChart } from "../src/music/transpose.ts";
 import { annotate } from "../src/sheet/annotate.ts";
@@ -28,6 +29,8 @@ export const STRESS: Chart = {
   ],
 };
 
+const WORDS = Array.from({ length: 40 }, () => "Through some-bod-y's strength I won-der why a\nmoon-light breathes and a-round us").join("\n");
+
 const local = existsSync("data/charts") ? readdirSync("data/charts") : [];
 const [shard, shards] = (process.env.SHARD ?? "0/1").split("/").map(Number);
 const charts: Chart[] = [STRESS, ...local.map((file) => JSON.parse(readFileSync(`data/charts/${file}`, "utf8")))].filter((_, at) => at % shards === shard);
@@ -36,10 +39,11 @@ const WIDTHS = [58, 78, 100, 135];
 for (const chart of charts) {
   test(`${chart.song} is valid and prints without overlaps in every key and width`, () => {
     assert.deepEqual(problemsIn(chart), []);
+    const { lyrics } = setLyrics(chart, WORDS);
     for (const key of MAJOR_KEYS) {
       const moved = transposeChart(chart, key);
       const all = annotate(moved);
-      for (const [layers, annotations] of Object.entries({ plain: {}, ...(hasAlternates(chart) && { alternates: { alternates: all.alternates } }), everything: all })) {
+      for (const [layers, annotations] of Object.entries({ plain: {}, ...(hasAlternates(chart) && { alternates: { alternates: all.alternates } }), lyrics: { lyrics }, everything: { ...all, lyrics } })) {
         const reading = read(moved, annotations);
         for (const width of WIDTHS.map((each) => Math.max(each, narrowest(reading)))) {
           const where = `in ${key} at width ${width}, ${layers}`;

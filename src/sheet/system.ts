@@ -1,16 +1,18 @@
 import type { Bar } from "../music/chart.ts";
 import { signature } from "../music/key.ts";
+import type { Lyrics, Syllable } from "../music/lyrics.ts";
 import { ALTERNATE, chordShapes } from "./chordtext.ts";
 import { glyph, measureText, stemAnchor, type GlyphName } from "./metrics.ts";
 import type { Item, Measure } from "./notation.ts";
 import { arc, bar as block, frame, glyphShape, polygon, shift, textShape, type Box, type Role, type Shape } from "./shapes.ts";
 import { Skyline } from "./skyline.ts";
-import { accidentalWidth, GRACE, graceWidth, NUMERAL, numeralWidth, parenWidth, symbolOf, tailOf, type Alternate, type Spacing } from "./spacing.ts";
+import { accidentalWidth, centreOf, GRACE, graceWidth, LYRIC, lyricWidth, NUMERAL, numeralWidth, parenWidth, symbolOf, tailOf, type Alternate, type Spacing } from "./spacing.ts";
 
 export type Annotations = {
   notes?: Map<string, string>;
   chords?: Map<string, { label: string; tone: string; area?: string }>;
   alternates?: Map<number, Alternate[]>;
+  lyrics?: Lyrics;
   links?: { from: string; to: string; kind: "pair" | "resolve" }[];
 };
 export type View = { bar: Bar; measure: Measure; spacing: Spacing; volta?: { opens: boolean; closes: boolean } };
@@ -344,6 +346,7 @@ export function drawSystem({ views, widths, lead, left, width, startKey, annotat
   drawChords(chordRow, skyline, keep, annotations, anchors);
   views.forEach(({ bar }, slot) => bar.section && drawSection(bar.section, bars[slot].box.left, skyline, keep));
   drawVoltas(chordRow, bars, skyline, keep);
+  if (annotations.lyrics) drawLyrics(heads, annotations.lyrics, skyline, keep, x);
   drawRoadmap(views, bars, skyline, keep);
   drawNumerals(anchors, annotations, skyline, keep, x);
   return { shapes: [...staffLines, ...shapes], skyline, bars };
@@ -378,6 +381,42 @@ function drawRow(groups: Group[], skyline: Skyline, keep: (shapes: Shape[]) => v
   const baseline = Math.min(-1.5, ...extents.map(({ left, right, bottom }) => skyline.above(left - 0.2, right + 0.2) - CLEAR - bottom));
   groups.forEach(({ shapes }) => keep(shapes.map((shape) => shift(shape, 0, baseline))));
   return extents;
+}
+
+const HYPHEN = 0.55;
+const WORDS_APART = 1.7;
+
+function drawLyrics(heads: (Head & { bar: number })[], lyrics: Lyrics, skyline: Skyline, keep: (shapes: Shape[]) => void, end: number) {
+  const notes = heads.filter(({ item }) => item.kind === "note");
+  const at = ({ bar, item }: { bar: number; item: Item }) => lyrics.get(`${bar}:${item.event}`) ?? [];
+  const verses = Math.max(0, ...notes.map((head) => at(head).length));
+  for (let verse = 0; verse < verses; verse++) {
+    const words = notes.flatMap((head, place) => {
+      const syllable = at(head)[verse];
+      if (!syllable) return [];
+      const width = lyricWidth(syllable.text);
+      const left = Math.max(0, head.x + centreOf(head.item) - width / 2);
+      return [{ syllable, place, left, right: left + width }];
+    });
+    if (!words.length) continue;
+    const { top, bottom } = measureText("lg", LYRIC);
+    const baseline = Math.max(STAFF + 1, ...words.map(({ left, right }) => skyline.below(left, right))) + 0.5 - top;
+    keep(words.map(({ syllable, left }) => textShape("lyric", syllable.text, left, baseline, LYRIC)));
+    skyline.add({ left: 0, right: end, top: baseline + top, bottom: baseline + bottom });
+    keep(words.flatMap(({ syllable, place, right }, index) => joinTo(syllable, right, words[index + 1]?.left ?? end, holdEnd(notes, place, words[index + 1]?.place), baseline)));
+  }
+}
+
+const holdEnd = (notes: Head[], from: number, until = notes.length) => (until - from > 1 ? notes[until - 1].x + headRight(notes[until - 1].item) : undefined);
+
+function joinTo({ joins }: Syllable, right: number, next: number, held: number | undefined, baseline: number): Shape[] {
+  if (joins === "hyphen") {
+    const room = next - right;
+    const middle = right + room / 2;
+    return room > HYPHEN + 0.2 ? [block("link", middle - HYPHEN / 2, baseline - 0.55, middle + HYPHEN / 2, baseline - 0.42)] : [];
+  }
+  const stop = Math.min(held ?? 0, next - 0.5);
+  return stop - right > WORDS_APART ? [block("link", right + 0.25, baseline, stop, baseline + 0.1)] : [];
 }
 
 function drawSection(section: string, left: number, skyline: Skyline, keep: (shapes: Shape[]) => void) {
