@@ -36,7 +36,7 @@ const ICONS = {
   compare: svg('<rect x="2.5" y="4" width="19" height="16" rx="1.5"/><path d="M12 4v16M5.5 9h3.5M5.5 13h3.5M15 9h3.5M15 13h3.5"/>'),
   play: svg('<path d="M7 4.5v15l12.5-7.5z"/>', "currentColor"),
   stop: svg('<rect x="6" y="6" width="12" height="12" rx="2"/>', "currentColor"),
-  analysis: svg('<circle cx="6" cy="17" r="2.6"/><circle cx="18" cy="17" r="2.6"/><circle cx="12" cy="6" r="2.6"/><path d="M8.6 17h6.8M7.3 14.7l3.4-6.4M16.7 14.7l-3.4-6.4"/>'),
+  layers: svg('<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>'),
   edit: svg('<path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19z"/><path d="M14.5 6.5l3 3"/>'),
   trash: svg('<path d="M5 7h14M10 7V4.5h4V7M7 7l1 13h8l1-13"/>'),
   plus: svg('<path d="M12 5v14M5 12h14"/>'),

@@ -1,12 +1,12 @@
 import type { Bar } from "../music/chart.ts";
-import { signature } from "../music/key.ts";
 import type { Lyrics, Syllable } from "../music/lyrics.ts";
 import { ALTERNATE, chordShapes } from "./chordtext.ts";
 import { glyph, measureText, stemAnchor, type GlyphName } from "./metrics.ts";
 import type { Item, Measure } from "./notation.ts";
+import { aboveStaff, LINE, STAFF, THIN, type Paper, type Signs, type Start } from "./paper.ts";
 import { arc, around, bar as block, frame, glyphShape, polygon, shift, textShape, type Box, type Role, type Shape } from "./shapes.ts";
 import { Skyline } from "./skyline.ts";
-import { accidentalWidth, centreOf, GRACE, graceWidth, LYRIC, lyricWidth, NUMERAL, numeralWidth, parenWidth, symbolOf, tailOf, type Alternate, type Spacing } from "./spacing.ts";
+import { accidentalWidth, BEAT, centreOf, GRACE, graceWidth, LYRIC, lyricWidth, NUMERAL, numeralWidth, parenWidth, symbolOf, tailOf, type Alternate, type Spacing } from "./spacing.ts";
 
 export type Annotations = {
   notes?: Map<string, string>;
@@ -18,76 +18,11 @@ export type Annotations = {
 export type View = { bar: Bar; measure: Measure; spacing: Spacing; volta?: { opens: boolean; closes: boolean } };
 export type System = { shapes: Shape[]; skyline: Skyline; bars: { index: number; box: Box }[] };
 
-const STAFF = 4;
-const LINE = 0.13;
-const THIN = 0.18;
 const THICK = 0.55;
 const STEM = 0.13;
 const BEAM = 0.5;
-const CLEAR = 0.55;
 
-const SHARPS = [0, 1.5, -0.5, 1, 2.5, 0.5, 2];
-const FLATS = [2, 0.5, 2.5, 1, 3, 1.5, 3.5];
-const count = (key: string) => signature(key).filter(Boolean).length;
-const isFlat = (key: string) => signature(key).includes(-1);
-const STEP_WIDTH: Partial<Record<GlyphName, number>> = { flat: 0.95, sharp: 1.25, natural: 0.95 };
-
-type SignatureMark = { name: GlyphName; y: number };
-function signatureMarks(key: string, from?: string): SignatureMark[] {
-  const marks = (isFlat(key) ? FLATS : SHARPS).slice(0, count(key)).map((y) => ({ name: (isFlat(key) ? "flat" : "sharp") as GlyphName, y }));
-  const cancelled = from && !count(key) ? (isFlat(from) ? FLATS : SHARPS).slice(0, count(from)).map((y) => ({ name: "natural" as GlyphName, y })) : [];
-  return [...cancelled, ...marks];
-}
-const marksWidth = (marks: SignatureMark[]) => marks.reduce((sum, { name }) => sum + STEP_WIDTH[name]!, marks.length ? glyph(marks.at(-1)!.name).right - STEP_WIDTH[marks.at(-1)!.name]! : 0);
-
-const DIGIT = 1.85;
-const TIME_GAP = 0.5;
-type TimeRow = { digits: { name: GlyphName; scale: number }[]; width: number };
-const timeRows = (time: string): TimeRow[] =>
-  time.split("/").map((row) => {
-    const names = [...row].map((digit) => `time${digit}` as GlyphName);
-    const digits = names.map((name) => ({ name, scale: DIGIT / (glyph(name).bottom - glyph(name).top) }));
-    return { digits, width: digits.reduce((sum, { name, scale }) => sum + (glyph(name).right - glyph(name).left) * scale + 0.1, 0) };
-  });
-const timeWidth = (time: string) => Math.max(...timeRows(time).map(({ width }) => width));
-
-export type Lead = { key?: string; from?: string; time?: string; clef?: boolean };
-export function leadWidth({ key, from, time, clef }: Lead): number {
-  const marks = key ? signatureMarks(key, from) : [];
-  return (clef ? 3.5 : 0) + (marks.length ? marksWidth(marks) + (clef ? 0.3 : 0.7) : 0) + (time ? timeWidth(time) + 0.7 + (marks.length ? TIME_GAP : 0) : 0);
-}
-
-function drawLead(lead: Lead, left: number): Shape[] {
-  const shapes: Shape[] = [];
-  let x = left;
-  if (lead.clef) {
-    shapes.push(glyphShape("clef", "gClef", x + 0.4, 3));
-    x += 3.5;
-  }
-  const marks = lead.key ? signatureMarks(lead.key, lead.from) : [];
-  if (marks.length && !lead.clef) x += 0.4;
-  let at = x;
-  for (const { name, y } of marks) {
-    shapes.push(glyphShape("signature", name, at, y));
-    at += STEP_WIDTH[name]!;
-  }
-  if (marks.length) x += marksWidth(marks) + 0.3;
-  if (lead.time) {
-    if (marks.length) x += TIME_GAP;
-    const width = timeWidth(lead.time);
-    timeRows(lead.time).forEach(({ digits, width: rowWidth }, row) => {
-      let digitX = x + (width - rowWidth) / 2;
-      for (const { name, scale } of digits) {
-        const { left: inkLeft, right, bottom } = glyph(name);
-        shapes.push(glyphShape("time", name, digitX - inkLeft * scale, row * 2 + 1 + DIGIT / 2 - bottom * scale, { scale }));
-        digitX += (right - inkLeft) * scale + 0.1;
-      }
-    });
-  }
-  return shapes;
-}
-
-export const barLead = ({ bar }: View, first: boolean, from: string): Lead => (first ? {} : { ...(bar.key && { key: bar.key, from }), ...(bar.time && { time: bar.time }) });
+const signsIn = ({ bar }: View, first: boolean, from: string): Signs => (first ? {} : { ...(bar.key && { key: bar.key, from }), ...(bar.time && { time: bar.time }) });
 const opens = ({ bar }: View) => bar.repeat === "start" || bar.repeat === "both";
 const closes = ({ bar }: View) => bar.repeat === "end" || bar.repeat === "both";
 const REPEAT_WIDTH = 1.5;
@@ -95,7 +30,7 @@ const REPEAT_WIDTH = 1.5;
 const TAILS: Record<string, number> = { double: 0.5, final: 0.7 };
 const tailWidth = (view: View) => (closes(view) ? REPEAT_WIDTH : (TAILS[view.bar.barline ?? ""] ?? 0));
 
-export const barExtra = (view: View, first: boolean, from: string) => leadWidth(barLead(view, first, from)) + (opens(view) ? REPEAT_WIDTH : 0) + tailWidth(view);
+export const barExtra = (paper: Paper, view: View, first: boolean, from: string) => paper.change(signsIn(view, first, from)).width + (opens(view) ? REPEAT_WIDTH : 0) + tailWidth(view);
 
 const repeatDots = (x: number) => [1.5, 2.5].map((y) => glyphShape("barline", "dot", x, y));
 
@@ -266,9 +201,9 @@ function drawMarks({ item, x }: Head, skyline: Skyline, shapes: Shape[]) {
   }
 }
 
-export type SystemInput = { views: View[]; widths: number[]; lead: Lead; left: number; width: number; startKey: string; annotations: Annotations };
+export type SystemInput = { paper: Paper; views: View[]; widths: number[]; start: Start; left: number; width: number; startKey: string; annotations: Annotations };
 
-export function drawSystem({ views, widths, lead, left, width, startKey, annotations }: SystemInput): System {
+export function drawSystem({ paper, views, widths, start, left, width, startKey, annotations }: SystemInput): System {
   const shapes: Shape[] = [];
   const skyline = new Skyline(width + 2, 0, STAFF);
   const bars: System["bars"] = [];
@@ -279,26 +214,26 @@ export function drawSystem({ views, widths, lead, left, width, startKey, annotat
     added.forEach(({ box }) => skyline.add(box));
   };
 
-  let x = left + leadWidth(lead);
+  let x = left + start.width;
   let key = startKey;
-  keep(drawLead(lead, left));
+  keep(start.draw(left));
 
   const chordRow: Row = [];
   views.forEach((view, slot) => {
     const { measure, spacing, bar } = view;
     const first = slot === 0;
-    const start = first ? left : x;
+    const from = first ? left + paper.margin : x;
     const end = x + widths[slot];
     const barShapes: Shape[] = [];
-    const change = barLead(view, first, key);
+    const change = paper.change(signsIn(view, first, key));
     key = bar.key ?? key;
     let body = x;
     if (opens(view)) {
       barShapes.push(...openBarline(body));
       body += REPEAT_WIDTH;
     }
-    barShapes.push(...drawLead(change, body));
-    body += leadWidth(change);
+    barShapes.push(...change.draw(body));
+    body += change.width;
     const tail = tailWidth(view);
     const columns = spacing.place(end - tail - body);
     const at = new Map([...columns].map(([tick, offset]) => [tick, body + offset]));
@@ -318,7 +253,7 @@ export function drawSystem({ views, widths, lead, left, width, startKey, annotat
     keep(barShapes);
     heads.push(...placed);
     chordRow.push({ view, at, right: end });
-    bars.push({ index: measure.index, box: { left: start, top: 0, right: end, bottom: STAFF } });
+    bars.push({ index: measure.index, box: { left: from, top: 0, right: end, bottom: STAFF } });
     x = end;
   });
 
@@ -336,45 +271,49 @@ export function drawSystem({ views, widths, lead, left, width, startKey, annotat
     }
     if (item.tie === "out") draw(from, Math.min(from + 3, bars.find(({ index }) => index === head.bar)!.box.right - 0.3));
     const previous = heads[at - 1];
-    if (item.tiedIn && previous?.item.tie !== "next") draw(Math.max(head.x - 2.6, left + leadWidth(lead) - 0.4), head.x + headRight(item) * 0.35);
+    if (item.tiedIn && previous?.item.tie !== "next") draw(Math.max(head.x - 2.6, left + start.width - 0.4), head.x + headRight(item) * 0.35);
   });
   keep(ties);
   for (const head of heads) if (head.item.marks.length) drawMarks(head, skyline, shapes);
 
-  const staffLines = Array.from({ length: 5 }, (_, line) => block("staff", left, line - LINE / 2, x, line + LINE / 2));
-
-  drawChords(chordRow, skyline, keep, annotations, anchors);
+  drawChords(paper, chordRow, skyline, keep, annotations, anchors);
   views.forEach(({ bar }, slot) => bar.section && drawSection(bar.section, bars[slot].box.left, skyline, keep));
   drawVoltas(chordRow, bars, skyline, keep);
   if (annotations.lyrics) drawLyrics(heads, annotations.lyrics, skyline, keep, x);
   drawRoadmap(views, bars, skyline, keep);
   drawNumerals(anchors, annotations, skyline, keep, x);
-  return { shapes: [...staffLines, ...shapes], skyline, bars };
+  return { shapes: [...paper.lines(left, x), ...shapes], skyline, bars };
 }
 
 type Anchor = { key: string; x: number };
 type Row = { view: View; at: Map<number, number>; right: number }[];
 type Group = { key?: string; shapes: Shape[] };
+const REPEAT = 0.8;
+const CENTRE = -1;
 
-function drawChords(row: Row, skyline: Skyline, keep: (shapes: Shape[]) => void, annotations: Annotations, anchors: Anchor[]) {
+function drawChords(paper: Paper, row: Row, skyline: Skyline, keep: (shapes: Shape[]) => void, annotations: Annotations, anchors: Anchor[]) {
   const normal = row.flatMap(({ view: { measure }, at }, slot): Group[] => {
-    if (measure.repeatsChord && slot > 0) return [{ shapes: [{ ...glyphShape("chord", "repeatBar", at.get(0)!, 0, { scale: 0.8 }), spot: `${measure.index}:0` }] }];
-    return measure.chords.map(({ chord, tick, symbol, parens }) => {
+    if (measure.repeatsChord && slot > 0) {
+      const x = paper.repeatSign(at.get(0)!, at.get(measure.meter.ticks)!, glyph("repeatBar").right * REPEAT);
+      return [{ shapes: [{ ...glyphShape("chord", "repeatBar", x, CENTRE, { scale: REPEAT }), spot: `${measure.index}:0` }] }];
+    }
+    const beats = measure.beats.map((tick) => ({ shapes: [glyphShape("chord", "slash", at.get(tick)!, CENTRE, { scale: BEAT, tone: "beat" })] }));
+    return [...beats, ...measure.chords.map(({ chord, tick, symbol, parens }) => {
       const key = `${measure.index}:${chord}`;
       return { key, shapes: chordShapes(symbol, at.get(tick)!, { parens, tone: annotations.chords?.get(key)?.tone }).map((shape) => ({ ...shape, spot: key })) };
-    });
+    })];
   });
   const alternate = row.flatMap(({ view: { measure }, at }): Group[] =>
     (annotations.alternates?.get(measure.index) ?? []).map(({ tick, symbol }) => ({ shapes: chordShapes(symbol, at.get(tick)!, { scale: ALTERNATE, tone: "alternate" }) })),
   );
-  const extents = drawRow(normal, skyline, keep);
+  const extents = drawRow(normal, paper.chordLine, skyline, keep);
   normal.forEach(({ key }, at) => key && anchors.push({ key, x: extents[at].left }));
-  drawRow(alternate, skyline, keep);
+  drawRow(alternate, aboveStaff, skyline, keep);
 }
 
-function drawRow(groups: Group[], skyline: Skyline, keep: (shapes: Shape[]) => void) {
+function drawRow(groups: Group[], lineOf: Paper["chordLine"], skyline: Skyline, keep: (shapes: Shape[]) => void) {
   const extents = groups.map(({ shapes }) => around(shapes));
-  const baseline = Math.min(-1.5, ...extents.map(({ left, right, bottom }) => skyline.above(left - 0.2, right + 0.2) - CLEAR - bottom));
+  const baseline = lineOf(extents, skyline);
   groups.forEach(({ shapes }) => keep(shapes.map((shape) => shift(shape, 0, baseline))));
   return extents;
 }

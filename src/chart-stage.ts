@@ -19,7 +19,7 @@ import { menuItem } from "./popover";
 import { createSaver } from "./saver";
 import { bandSettings, layers, practice, practiceOf, setPractice, SHEET_MODES, sheetDisplay, type SheetMode } from "./settings";
 import { annotate } from "./sheet/annotate";
-import { read } from "./sheet/engrave";
+import { read, readChords } from "./sheet/engrave";
 import { printToFit, printToWidth, type Print } from "./sheet/fit";
 import { toSvg } from "./sheet/paint";
 import { spotsOf, type Box } from "./sheet/shapes";
@@ -82,13 +82,13 @@ export const chartStage = (song: Song, file: SongChart, startVariation: string |
 
   function draw() {
     const { mode } = sheetDisplay.get();
-    const { functions, tones, alternates, lyrics } = layers.get();
+    const { melody, functions, tones, alternates, lyrics } = layers.get();
     host.element.dataset.mode = mode;
     if (mode === "compare") images.forEach(({ load }) => load());
     const size = { width: pane.clientWidth, height: pane.clientHeight };
     if (!size.width || !size.height) return;
     const marks = annotate(chart);
-    const reading = read(chart, { ...(tones && { notes: marks.notes }), ...(functions && { chords: marks.chords, links: marks.links }), ...(alternates && { alternates: marks.alternates }), ...(lyrics && { lyrics: setLyrics(chart, words).lyrics }) });
+    const reading = (melody ? read : readChords)(chart, { ...(tones && { notes: marks.notes }), ...(functions && { chords: marks.chords, links: marks.links }), ...(alternates && { alternates: marks.alternates }), ...(lyrics && { lyrics: setLyrics(chart, words).lyrics }) });
     print = mode === "fill" ? printToWidth(reading, size.width) : printToFit(reading, size);
     const { page, space, margin } = print;
     symbols = spotsOf(page.shapes);
@@ -146,11 +146,11 @@ export const chartStage = (song: Song, file: SongChart, startVariation: string |
   play.onclick = () => (play.ariaLabel === "Stop" ? player.stop() : void player.start(session()).catch(soundsFailed));
   const band = h("button", { className: "band", ariaLabel: "Band" });
   const keys = h("button", { className: "key", ariaLabel: "Key" });
-  const analysis = h("button", { className: "analysis", ariaLabel: "Analysis" }, icon("analysis"));
+  const show = h("button", { className: "layers", ariaLabel: "Show" }, icon("layers"));
   const pencil = h("button", { className: "pencil", ariaLabel: "Edit chords" }, icon("edit"));
   const bandMenu = h("div", { className: "menu up left panel" });
   const keyMenu = h("div", { className: "menu up panel" });
-  const analysisMenu = h("div", { className: "menu up panel" });
+  const showMenu = h("div", { className: "menu up panel" });
   const pencilMenu = h("div", { className: "menu up" },
     menuItem({ label: "Edit Clean Chart", leading: icon("chart"), select: () => edit(originalDraft()) }),
     menuItem({ label: "New Variation", leading: icon("plus"), select: create }),
@@ -160,7 +160,7 @@ export const chartStage = (song: Song, file: SongChart, startVariation: string |
     popovers.close();
     practise({ key: value });
   })));
-  popovers.attach(analysis, analysisMenu, () => analysisMenu.replaceChildren(...layersPanel(chart, { exist: words.trim() !== "", ...(isAdmin() && { edit: write }) })));
+  popovers.attach(show, showMenu, () => showMenu.replaceChildren(...layersPanel(chart, { exist: words.trim() !== "", ...(isAdmin() && { edit: write }) })));
   const editable = () => (chosen ? variation()!.mine : isAdmin());
   const editCurrent = () => (!editable() ? create() : edit(chosen ? variationDraft() : originalDraft()));
   popovers.attach(pencil, pencilMenu, () => {
@@ -168,15 +168,15 @@ export const chartStage = (song: Song, file: SongChart, startVariation: string |
     editCurrent();
     return false;
   });
-  const tools = [play, band, h("span", { className: "gap" }), keys, analysis, pencil, bandMenu, keyMenu, analysisMenu, pencilMenu];
+  const tools = [play, band, h("span", { className: "gap" }), keys, show, pencil, bandMenu, keyMenu, showMenu, pencilMenu];
 
   function label() {
-    const { functions, tones, alternates, lyrics } = layers.get();
+    const { melody, functions, tones, alternates, lyrics } = layers.get();
     band.replaceChildren(h("span", {}, groove().name), h("small", {}, `♩ = ${tempo()}`));
     keys.replaceChildren(h("span", {}, prettyKey(key())), h("small", {}, minorOf(key())));
     keys.classList.toggle("on", key() !== printed.key);
     band.classList.toggle("on", tempo() !== printed.tempo || groove().id !== printed.groove);
-    analysis.classList.toggle("on", functions || tones || (alternates && hasAlternates(original)) || (lyrics && words.trim() !== ""));
+    show.classList.toggle("on", !melody || functions || tones || (alternates && hasAlternates(original)) || (lyrics && words.trim() !== ""));
     refresh();
   }
 
@@ -278,7 +278,7 @@ export const chartStage = (song: Song, file: SongChart, startVariation: string |
 
   function write() {
     popovers.close();
-    layers.update((state) => ({ ...state, lyrics: true }));
+    layers.update((state) => ({ ...state, melody: true, lyrics: true }));
     const report = () => pen.report(setLyrics(chart, words).leftOut);
     const pen = wordsEditor({
       text: words,

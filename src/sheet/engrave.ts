@@ -1,10 +1,11 @@
 import type { Bar, Chart } from "../music/chart.ts";
 import { breakLines, type Line } from "./lines.ts";
-import { notate, type Measure } from "./notation.ts";
+import { chordsOnly, notate, type Measure } from "./notation.ts";
+import { BOXES, STAVES, type Paper, type Start } from "./paper.ts";
 import { shift, type Box, type Shape } from "./shapes.ts";
 import type { Skyline } from "./skyline.ts";
 import { spaceOut, type Spacing } from "./spacing.ts";
-import { barExtra, drawSystem, leadWidth, type Annotations, type Lead, type System, type View } from "./system.ts";
+import { barExtra, drawSystem, type Annotations, type System, type View } from "./system.ts";
 
 export type Page = { width: number; height: number; shapes: Shape[]; bars: Map<number, Box> };
 export type Layout = { width: number; height?: number; columns?: number; lines?: Line[] };
@@ -14,13 +15,15 @@ const BREATH = 2;
 const ASIDE = 2.5;
 const MAX_STRETCH = 4;
 
-export type Reading = { chart: Chart; annotations: Annotations; measures: Measure[]; spacings: Spacing[]; views: View[] };
+export type Reading = { paper: Paper; chart: Chart; annotations: Annotations; measures: Measure[]; spacings: Spacing[]; views: View[] };
 
-export function read(chart: Chart, annotations: Annotations = {}): Reading {
-  const measures = notate(chart);
-  const spacings = measures.map((measure) => spaceOut(measure, annotations));
+export const read = (chart: Chart, annotations: Annotations = {}) => readingOf(STAVES, chart, notate(chart), annotations);
+export const readChords = (chart: Chart, annotations: Annotations = {}) => readingOf(BOXES, chart, notate(chart).map(chordsOnly), annotations);
+
+function readingOf(paper: Paper, chart: Chart, measures: Measure[], annotations: Annotations): Reading {
+  const spacings = measures.map((measure) => spaceOut(measure, paper, annotations));
   const views = chart.bars.map((bar, index) => ({ bar, measure: measures[index], spacing: spacings[index], volta: voltaOf(chart.bars, index) }));
-  return { chart, annotations, measures, spacings, views };
+  return { paper, chart, annotations, measures, spacings, views };
 }
 
 const voltaOf = (bars: Bar[], index: number) =>
@@ -28,21 +31,27 @@ const voltaOf = (bars: Bar[], index: number) =>
 
 const keyAt = ({ measures, chart }: Reading, index: number) => measures[index - 1]?.meter.key ?? chart.key;
 
-function leadFor(reading: Reading, first: number): Lead {
+const isBlank = ({ views }: Reading, index: number) => views[index].bar.pickup === true && !views[index].measure.items.length && !views[index].measure.chords.length;
+
+function startOf(reading: Reading, first: number): Start {
   const { bar, measure } = reading.views[first];
-  return { clef: true, key: measure.meter.key, from: bar.key ? keyAt(reading, first) : undefined, ...((first === 0 || bar.time) && { time: measure.meter.time }) };
+  const opens = reading.views.findIndex((_, index) => !isBlank(reading, index)) === first;
+  return reading.paper.start({ key: measure.meter.key, from: bar.key ? keyAt(reading, first) : undefined, ...((opens || bar.time) && { time: measure.meter.time }) });
 }
+
+const brokenInto = (reading: Reading, perLine: number, fits: (indexes: number[]) => boolean): Line[] =>
+  breakLines(reading.chart.bars, perLine, fits).map((line) => ({ ...line, bars: line.bars.filter((index) => !isBlank(reading, index)) }));
 
 type Need = { minimum: number; comfortable: number; extra: number };
 function needsOf(reading: Reading, bars: number[]): Need[] {
   return bars.map((index, slot) => {
-    const extra = barExtra(reading.views[index], slot === 0, keyAt(reading, index));
+    const extra = barExtra(reading.paper, reading.views[index], slot === 0, keyAt(reading, index));
     const { minimum, comfortable } = reading.spacings[index];
     return { minimum: minimum + extra, comfortable: comfortable + extra, extra };
   });
 }
 
-function shareOut(needs: Need[], pickups: boolean[], width: number): number[] {
+function shareOut({ barWidth }: Paper, needs: Need[], pickups: boolean[], width: number): number[] {
   const total = (pick: (need: Need) => number) => needs.reduce((sum, need) => sum + pick(need), 0);
   const comfortable = total((need) => need.comfortable);
   if (comfortable > width) {
@@ -52,7 +61,7 @@ function shareOut(needs: Need[], pickups: boolean[], width: number): number[] {
   }
   let low = 0;
   let high = width;
-  const at = (level: number) => needs.map((need, i) => (pickups[i] ? need.comfortable : Math.max(need.comfortable, level + need.extra)));
+  const at = (level: number) => needs.map((need, i) => (pickups[i] ? need.comfortable : barWidth(level, need)));
   for (let round = 0; round < 40; round++) {
     const level = (low + high) / 2;
     if (at(level).reduce((sum, value) => sum + value, 0) < width) low = level;
@@ -61,25 +70,24 @@ function shareOut(needs: Need[], pickups: boolean[], width: number): number[] {
   return at(low);
 }
 
-const minimumOf = (reading: Reading, bars: number[]) => leadWidth(leadFor(reading, bars[0])) + needsOf(reading, bars).reduce((sum, { minimum }) => sum + minimum, 0);
+const minimumOf = (reading: Reading, bars: number[]) => startOf(reading, bars[0]).width + needsOf(reading, bars).reduce((sum, { minimum }) => sum + minimum, 0);
 
-export const narrowest = (reading: Reading) => Math.max(...breakLines(reading.chart.bars, 1, () => true).map(({ bars }) => minimumOf(reading, bars)));
+export const narrowest = (reading: Reading) => Math.max(...brokenInto(reading, 1, () => true).map(({ bars }) => minimumOf(reading, bars)));
 
 export function linesFor(reading: Reading, width: number): Line[] {
-  const { bars } = reading.chart;
   const fits = (indexes: number[]) => minimumOf(reading, indexes) <= width;
-  const attempts = [4, 2, 1].map((perLine) => ({ perLine, lines: breakLines(bars, perLine, () => true) }));
-  const { perLine } = attempts.find(({ lines }) => lines.filter((line) => fits(line.bars)).length >= lines.length * 0.7) ?? attempts.at(-1)!;
-  return breakLines(bars, perLine, fits);
+  const attempts = [4, 2, 1].map((perLine) => ({ perLine, lines: brokenInto(reading, perLine, () => true) }));
+  const { perLine } = attempts.find(({ lines }) => lines.filter((line) => fits(line.bars)).length >= lines.length * reading.paper.wholeLines) ?? attempts.at(-1)!;
+  return brokenInto(reading, perLine, fits);
 }
 
 function drawLines(reading: Reading, lines: Line[], width: number): System[] {
   const systems: System[] = [];
   const boxOf = (index: number) => systems.flatMap(({ bars }) => bars).find((bar) => bar.index === index)?.box;
   for (const { bars, slots, under } of lines) {
-    const lead = leadFor(reading, bars[0]);
+    const start = startOf(reading, bars[0]);
     const needs = needsOf(reading, bars);
-    const prefix = leadWidth(lead);
+    const prefix = start.width;
     const anchor = under === undefined ? undefined : boxOf(under);
     const wish = needs.reduce((sum, { comfortable }) => sum + comfortable, prefix);
     const room = Math.max(wish, Math.min(width, slots >= 1 ? width : prefix + (width - prefix) * slots));
@@ -87,7 +95,7 @@ function drawLines(reading: Reading, lines: Line[], width: number): System[] {
     const total = indented ? width - indented : Math.min(room, width);
     const pickups = bars.map((index) => reading.chart.bars[index].pickup === true);
     systems.push(
-      drawSystem({ views: bars.map((index) => reading.views[index]), widths: shareOut(needs, pickups, total - prefix), lead, left: indented, width, startKey: lead.key!, annotations: reading.annotations }),
+      drawSystem({ paper: reading.paper, views: bars.map((index) => reading.views[index]), widths: shareOut(reading.paper, needs, pickups, total - prefix), start, left: indented, width, startKey: reading.measures[bars[0]].meter.key, annotations: reading.annotations }),
     );
   }
   return systems;

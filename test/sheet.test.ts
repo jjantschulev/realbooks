@@ -6,7 +6,7 @@ import { setLyrics } from "../src/music/lyrics.ts";
 import { MAJOR_KEYS } from "../src/music/key.ts";
 import { transposeChart } from "../src/music/transpose.ts";
 import { annotate } from "../src/sheet/annotate.ts";
-import { engrave, narrowest, read } from "../src/sheet/engrave.ts";
+import { engrave, narrowest, read, readChords } from "../src/sheet/engrave.ts";
 import { crowded, overlaps } from "./overlaps.ts";
 
 const run = (text: string): Event[] => text.split(" ").map((token) => {
@@ -43,8 +43,15 @@ for (const chart of charts) {
     for (const key of MAJOR_KEYS) {
       const moved = transposeChart(chart, key);
       const all = annotate(moved);
-      for (const [layers, annotations] of Object.entries({ plain: {}, ...(hasAlternates(chart) && { alternates: { alternates: all.alternates } }), lyrics: { lyrics }, everything: { ...all, lyrics } })) {
-        const reading = read(moved, annotations);
+      const readings = {
+        plain: read(moved),
+        ...(hasAlternates(chart) && { alternates: read(moved, { alternates: all.alternates }) }),
+        lyrics: read(moved, { lyrics }),
+        everything: read(moved, { ...all, lyrics }),
+        "chords only": readChords(moved),
+        "chords only, everything": readChords(moved, all),
+      };
+      for (const [layers, reading] of Object.entries(readings)) {
         for (const width of WIDTHS.map((each) => Math.max(each, narrowest(reading)))) {
           const where = `in ${key} at width ${width}, ${layers}`;
           const page = engrave(reading, { width });
