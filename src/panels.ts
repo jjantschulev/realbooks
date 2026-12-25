@@ -25,15 +25,15 @@ export function layersPanel(chart: Chart, words: { exist: boolean; edit?: () => 
       words.edit ? h("button", { className: "text", textContent: words.exist ? "Edit" : "Add", ariaLabel: "Edit lyrics", onclick: words.edit }) : null,
       words.exist ? onOff("Lyrics", "lyrics") : null,
     )] : []),
-    show("Note colours", "tones"),
+    show("Note Colours", "tones"),
     legend(TONES),
   );
   return [
     show("Melody", "melody"),
     onNotes,
-    ...(hasAlternates(chart) ? [show("Alternate chords", "alternates")] : []),
+    ...(hasAlternates(chart) ? [show("Alternate Chords", "alternates")] : []),
     ...(chart.alternatesNote ? [h("p", { className: "hint" }, chart.alternatesNote)] : []),
-    show("Chord functions", "functions"),
+    show("Chord Functions", "functions"),
     legend(ROLES),
   ];
 }

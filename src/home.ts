@@ -12,6 +12,7 @@ import { limitName, pickRandom, RANDOM_LIMITS, randomSettings } from "./random";
 type Open = (song: Song) => void;
 
 const NEWEST = 8;
+const POPULAR = 20;
 const TOP_RANK = 100;
 
 export function home(catalog: Catalog, { open, create }: { open: Open; create: () => void }) {
@@ -39,7 +40,7 @@ export function home(catalog: Catalog, { open, create }: { open: Open; create: (
       },
     }),
   );
-  const shuffle = h("button", { className: "shuffle round", ariaLabel: "Random song" }, icon("shuffle"));
+  const shuffle = h("button", { className: "shuffle", ariaLabel: "Random song" }, icon("shuffle"));
   const limit = h(
     "select",
     { className: "limit", ariaLabel: "Random from", onchange: () => randomSettings.set({ top: Number(limit.value) }) },
@@ -103,7 +104,7 @@ export function home(catalog: Catalog, { open, create }: { open: Open; create: (
       "header",
       {},
       h("div", { className: "title-row" }, h("h1", {}, "Real Books"), h("button", { className: "round", ariaLabel: "New song", onclick: create }, icon("plus")), me.button, me.panel),
-      h("div", { className: "find" }, h("label", { className: "search" }, icon("search"), input, clear), h("div", { className: "randomizer" }, limit, shuffle)),
+      h("div", { className: "find" }, h("label", { className: "search" }, icon("search"), input, clear), h("div", { className: "randomizer" }, shuffle, limit, icon("updown"))),
       h("nav", { className: "filters" }, ...chips),
     ),
     content,
@@ -116,7 +117,9 @@ export function home(catalog: Catalog, { open, create }: { open: Open; create: (
 function saved(catalog: Catalog, open: Open) {
   const [liked, recent] = [favouriteSongs(catalog), recentSongs(catalog)];
   const ours = catalog.songs.filter((song) => song.created && !liked.includes(song) && !recent.includes(song)).slice(0, NEWEST);
+  const isNew = !liked.length && !recent.length;
   return [
+    isNew ? section("Popular", catalog.songs.slice(0, POPULAR), open) : null,
     section("Favourites", liked, open),
     section("Recent", recent, open),
     section("Our Songs", ours, open),

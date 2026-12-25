@@ -19,18 +19,20 @@ export function createPopovers() {
     return wasOpen;
   }
   return {
-    attach(button: HTMLElement, panel: HTMLElement, onOpen?: () => unknown) {
+    attach<At>(button: HTMLElement, panel: HTMLElement, onOpen?: (at?: At) => unknown) {
       panel.hidden = true;
       pairs.push({ button, panel });
       button.setAttribute("aria-haspopup", "true");
-      button.addEventListener("click", () => {
+      const flip = (at?: At) => {
         const opens = panel.hidden;
         close();
         if (!opens) return;
-        if (onOpen?.() === false) return;
+        if (onOpen?.(at) === false) return;
         panel.hidden = false;
         button.classList.add("open");
-      });
+      };
+      button.addEventListener("click", () => flip());
+      return flip;
     },
     close,
     ignore: (element: HTMLElement) => void quiet.push(element),

@@ -30,7 +30,7 @@ export const cleanChart = (song: Song, { variation, startEditing }: { variation?
     element,
     footer,
     heading: () => inner?.heading() ?? { title: song.title, subtitle: song.by },
-    display: () => inner?.display() ?? { icon: "fit", items: [] },
+    view: () => inner?.view() ?? { isChanged: false, layouts: [], layers: [] },
     versions: () => inner?.versions?.() ?? [{ label: chartName(song), leading: icon("chart"), checked: true, select: () => undefined }],
     advance: (direction) => inner?.advance(direction) ?? false,
     editing: () => inner?.editing?.(),

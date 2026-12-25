@@ -245,12 +245,7 @@ export function createPlayer({ state, spot, cued }: PlayerEvents) {
     relabel();
   }
 
-  function renew() {
-    seed = newSeed();
-    rewrite();
-  }
-
-  return { start, change, stop, renew, jump, stay, isPlaying: () => take !== undefined };
+  return { start, change, stop, jump, stay, isPlaying: () => take !== undefined };
 }
 
 export type Player = ReturnType<typeof createPlayer>;

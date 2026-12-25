@@ -1,7 +1,6 @@
 import { account } from "./account";
 import type { Person, SongFile } from "./api";
 import { avatar } from "./avatar";
-import { bandPanel, type BandPanel } from "./band-panel";
 import { GROOVES, grooveFor, kitFor } from "./band/grooves";
 import { createPlayer, type Session, type Spot } from "./band/player";
 import { soundFiles, soundPath } from "./band/sampler";
@@ -27,6 +26,7 @@ import { spansOf } from "./music/timeline";
 import { intervalTo, transposeChart } from "./music/transpose";
 import { applyChanges, chordsIn, NAME_LIMIT, toOriginalKey, toReadingKey, type SharedVariation, type Variation } from "./music/variation";
 import { scanImage } from "./pager";
+import { playbackScreen } from "./playback/playback-screen";
 import { keyPanel, layersPanel, minorOf, prettyKey } from "./panels";
 import { menuItem } from "./popover";
 import { sendEverything } from "./sender";
@@ -36,7 +36,8 @@ import { annotate } from "./sheet/annotate";
 import { read, readChords } from "./sheet/engrave";
 import { songForm } from "./song-form";
 import type { MakeStage } from "./stage";
-import { structurePanel, type StructurePanel } from "./structure/panel";
+import { createStack } from "./stack";
+import { structureScreen, type StructureOptions } from "./structure/screens";
 import { timeline } from "./structure/timeline";
 import { toast } from "./toast";
 import { wordsEditor } from "./words";
@@ -99,6 +100,10 @@ export const chartStage = (song: Song, file: SongFile, host: Host): MakeStage =>
   const arrange = (blocks: Block[]) => {
     added = [];
     setPractice(song.slug, { arrangement: JSON.stringify(blocks) === JSON.stringify(usual()) ? undefined : blocks });
+  };
+  const isViewChanged = () => {
+    const { melody, functions, tones, alternates, lyrics } = layers.get();
+    return !melody || functions || tones || (alternates && hasAlternates(original)) || (lyrics && words.trim() !== "");
   };
   const mode = () => {
     const now = sheetDisplay.get().mode;
@@ -173,11 +178,12 @@ export const chartStage = (song: Song, file: SongFile, host: Host): MakeStage =>
     },
     spot(next) {
       const hasMoved = next && next.index !== spot?.index;
+      const isNewBlock = next?.pass.at.block !== spot?.pass.at.block;
       spot = next;
       point();
       if (hasMoved) view.reveal(playingBar(), { from: 0.22, to: 0.6 });
       line.follow(next);
-      structureWindow?.follow(next?.pass.at.block);
+      if (isNewBlock) sheet.show();
     },
     cued: (cue) => {
       cued = cue !== undefined;
@@ -186,11 +192,14 @@ export const chartStage = (song: Song, file: SongFile, host: Host): MakeStage =>
   });
   let cued = false;
 
+  function playFrom(block: number) {
+    if (player.isPlaying()) player.jump({ block, time: 1 });
+    else void player.start(session(), { block }).catch(soundsFailed);
+  }
   function pick(block: number) {
-    if (!player.isPlaying()) return void player.start(session(), { block }).catch(soundsFailed);
-    if (block !== spot?.pass.at.block) player.jump({ block, time: 1 });
+    if (block !== spot?.pass.at.block) playFrom(block);
     else if (cued) player.stay();
-    else structure.click();
+    else flipSheet("structure");
   }
   function addChorus() {
     if (!spot) return;
@@ -203,54 +212,41 @@ export const chartStage = (song: Song, file: SongFile, host: Host): MakeStage =>
 
   const play = h("button", { className: "play", ariaLabel: "Play" }, icon("play"));
   play.onclick = () => (play.ariaLabel === "Stop" ? player.stop() : void player.start(session(), { bar: editing?.editor.bar() }).catch(soundsFailed));
-  const band = h("button", { className: "band", ariaLabel: "Band" });
-  const structure = h("button", { className: "structure", ariaLabel: "Structure" }, icon("structure"));
+  const band = h("button", { className: "band", ariaLabel: "Playback" });
   const keys = h("button", { className: "key", ariaLabel: "Key" });
-  const show = h("button", { className: "layers", ariaLabel: "Show" }, icon("layers"));
   const pencil = h("button", { className: "pencil", ariaLabel: "Edit" }, icon("edit"));
-  const bandMenu = h("div", { className: "menu up left panel band-panel" });
-  let bandWindow: BandPanel | undefined;
+  const sheet = createStack(popovers.close);
   popovers.ignore(play);
   popovers.ignore(line.element);
-  const structureMenu = h("div", { className: "menu up panel structure-panel" });
-  let structureWindow: StructurePanel | undefined;
   const keyMenu = h("div", { className: "menu up panel" });
-  const showMenu = h("div", { className: "menu up panel" });
   const pencilMenu = h("div", { className: "menu up" },
     menuItem({ label: `Edit ${chartName(song)}`, leading: icon("chart"), select: () => editSong() }),
     menuItem({ label: "New Variation", leading: icon("plus"), select: () => create() }),
   );
-  popovers.attach(band, bandMenu, () => {
-    bandWindow = bandPanel({ now: () => ({ tempo: tempo(), groove: groove().id }), original: printed(), change: practise, renew: player.renew });
-    bandMenu.replaceChildren(...bandWindow.elements);
-  });
-  popovers.attach(structure, structureMenu, () => {
-    structureWindow = structurePanel({
-      chart: original, recommended: usual(), now: arrangement, change: arrange, pick, write: editOwn,
+  const flipSheet = popovers.attach(band, sheet.element, (at?: "structure") => {
+    const structure: StructureOptions = {
+      chart: original, recommended: usual(), now: arrangement, playing: () => spot?.pass.at.block, change: arrange, play: playFrom, write: editOwn,
       ...(file.editable && !chosen && { share: { ready: () => practiceOf(song.slug).arrangement !== undefined, save: () => shareArrangement(arrangement()), canReset: original.arrangement !== undefined, reset: () => shareArrangement(undefined) } }),
-    });
-    structureWindow.follow(spot?.pass.at.block);
-    structureMenu.replaceChildren(...structureWindow.elements);
+    };
+    const playback = playbackScreen({ now: () => ({ tempo: tempo(), groove: groove().id }), original: printed(), change: practise, structure });
+    sheet.open(playback, ...(at ? [structureScreen(structure)] : []));
   });
   popovers.attach(keys, keyMenu, () => keyMenu.replaceChildren(keyPanel(original.key, key(), (value) => {
     popovers.close();
     practise({ key: value });
   })));
-  popovers.attach(show, showMenu, () => showMenu.replaceChildren(...layersPanel(staged.chart, { exist: words.trim() !== "", ...(file.editable && { edit: write }) })));
   popovers.attach(pencil, pencilMenu, () => {
     if (!chosen && file.editable) return true;
     editCurrent();
     return false;
   });
-  const tools = [play, band, line.element, structure, keys, show, pencil, bandMenu, structureMenu, keyMenu, showMenu, pencilMenu];
+  const tools = [play, band, line.element, keys, pencil, sheet.element, keyMenu, pencilMenu];
 
   function label() {
-    const { melody, functions, tones, alternates, lyrics } = layers.get();
     band.replaceChildren(h("span", {}, groove().name), h("small", {}, `♩ = ${tempo()}`));
     keys.replaceChildren(h("span", {}, prettyKey(key())), h("small", {}, minorOf(key())));
     keys.classList.toggle("on", key() !== original.key);
     band.classList.toggle("on", tempo() !== original.tempo || groove().id !== printed().groove);
-    show.classList.toggle("on", !melody || functions || tones || (alternates && hasAlternates(original)) || (lyrics && words.trim() !== ""));
     refresh();
   }
 
@@ -435,7 +431,7 @@ export const chartStage = (song: Song, file: SongFile, host: Host): MakeStage =>
     sheetDisplay.subscribe(draw),
     layers.subscribe(() => (draw(), label())),
     bandSettings.subscribe(() => {
-      bandWindow?.show();
+      sheet.show();
       retune();
     }),
     practice.subscribe(() => {
@@ -443,8 +439,7 @@ export const chartStage = (song: Song, file: SongFile, host: Host): MakeStage =>
       restage();
       if (!editing && JSON.stringify(staged.chart.bars) !== before) draw();
       retune();
-      bandWindow?.show();
-      structureWindow?.show();
+      sheet.show();
       label();
     }),
   ];
@@ -463,14 +458,14 @@ export const chartStage = (song: Song, file: SongFile, host: Host): MakeStage =>
       title: song.created ? original.title : song.title,
       subtitle: [original.composer, author && `by ${author.name}`, variation()?.name, variation()?.mine === false && variation()!.author.name].filter(Boolean).join(" · "),
     }),
-    display: () => ({
-      icon: mode(),
-      items: SHEET_MODES.filter((option) => option !== "compare" || images.length > 0).map((option) => ({ label: MODES[option], leading: icon(option), checked: option === mode(), select: () => (sheetDisplay.set({ mode: option }), label()) })),
+    view: () => ({
+      isChanged: isViewChanged(),
+      layers: layersPanel(staged.chart, { exist: words.trim() !== "", ...(file.editable && { edit: write }) }),
+      layouts: SHEET_MODES.filter((option) => option !== "compare" || images.length > 0).map((option) => ({ label: MODES[option], leading: icon(option), checked: option === mode(), select: () => (sheetDisplay.set({ mode: option }), label()) })),
     }),
     versions: () => [
       { label: song.created ? "Original" : chartName(song), note: changedBy ? `Edited by ${changedBy.name}` : undefined, leading: author ? avatar(author) : icon("chart"), checked: !chosen, select: () => choose(undefined) },
       ...variations.map(({ id, name, author, mine }) => ({ label: name, note: mine ? undefined : author.name, leading: avatar(author), checked: id === chosen, select: () => choose(id) })),
-      { label: "New Variation", leading: icon("plus"), select: () => create() },
     ],
     advance(direction) {
       const { element: pane } = view;
