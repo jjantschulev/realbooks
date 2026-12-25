@@ -1,10 +1,10 @@
-import { action, cluster, counter, link, option, popup, row, segments, toggle } from "../controls";
+import { action, cluster, counter, link, option, row, segments, toggle } from "../controls";
 import { h, icon } from "../dom";
-import { evenTimes, writtenIn } from "../music/arrangement";
-import { MOST_TIMES, namesIn, ownBars, soloistsOf, tailOf, timesOf, type Block, type Soloist } from "../music/blocks";
+import { writtenIn } from "../music/arrangement";
+import { MOST_TIMES, namesIn, ownBars, tailOf, timesOf, type Block } from "../music/blocks";
 import type { Chart } from "../music/chart";
 import { READY, readyMade } from "../music/readymade";
-import { loop, trades, trading } from "../music/recommend";
+import { loop } from "../music/recommend";
 import { reorderable } from "../reorder";
 import type { MakeScreen } from "../stack";
 import { detailOf, nameOf } from "./names";
@@ -21,21 +21,11 @@ export type StructureOptions = {
 };
 type Choice = { name: string; over: Block["over"]; times?: number };
 
-const TURNS = [2, 4, 8, 0];
-const SOLOISTS: { name: string; by: Soloist[] }[] = [
-  { name: "You", by: ["you"] },
-  { name: "Bass", by: ["bass"] },
-  { name: "Drums", by: ["drums"] },
-  { name: "Trade with Drums", by: ["you", "drums"] },
-  { name: "Trade with Bass", by: ["you", "bass"] },
-  { name: "Trade with Both", by: ["you", "bass", "drums"] },
-];
-
 const isForm = ({ play }: Block) => play === "head" || play === "solo";
 const isSame = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 const cleaned = (block: Block): Block => Object.fromEntries(Object.entries(block).filter(([field, value]) => value !== undefined && !(field === "times" && value === 1))) as Block;
 
-const presetsOf = ({ chart, recommended }: StructureOptions) => [{ name: "Performance", value: recommended }, { name: "Loop", value: loop() }, { name: "Trading", value: trading(chart) }];
+const presetsOf = ({ recommended }: StructureOptions) => [{ name: "Performance", value: recommended }, { name: "Loop", value: loop() }];
 const presetOf = (options: StructureOptions) => presetsOf(options).find(({ value }) => isSame(value, options.now()))?.name;
 export const structureName = (options: StructureOptions) => presetOf(options) ?? "Custom";
 
@@ -52,7 +42,7 @@ const addScreen = ({ chart, now, change }: StructureOptions): MakeScreen => (sta
   const has = (play: Block["play"]) => now().some((block) => block.play === play);
   const blocks: Block[] = [
     ...(has("intro") ? [] : [{ play: "intro", ...(!writtenIn(chart).intro.bars.length && { over: { last: 8 } }) } as Block]),
-    { play: "head" }, { play: "solo" }, trades(chart), { play: "solo", by: ["bass"] }, { play: "solo", by: ["drums"] },
+    { play: "head" }, { play: "solo" },
     ...(has("ending") ? [] : [{ play: "ending" } as Block]),
   ];
   const add = (block: Block) => {
@@ -75,22 +65,6 @@ const blockScreen = (options: StructureOptions, index: number): MakeScreen => (s
   const count = row("Times", times.element);
   const endless = toggle("Until I Move On", timesOf(block()) === 0, (on) => put({ times: on ? 0 : 1 }));
   const repeats = cluster(undefined, count, isForm(block()) && row("Until I Move On", endless));
-
-  const lengthOf = (each: Block) => {
-    const names = namesIn(each);
-    return sections.filter(({ name }) => !names || names.includes(name)).reduce((sum, { bars }) => sum + bars, 0);
-  };
-  const trade = (next: Partial<Block>) => {
-    const traded = { ...block(), ...next };
-    put({ ...next, times: timesOf(traded) && (soloistsOf(traded).length > 1 ? evenTimes(traded, lengthOf(traded)) : timesOf(traded)) });
-  };
-  const soloist = popup("Soloist", SOLOISTS.map(({ name }) => ({ name, value: name })), (name) => {
-    const { by } = SOLOISTS.find((each) => each.name === name)!;
-    trade({ by: by[0] === "you" && by.length === 1 ? undefined : by, every: by.length > 1 ? soloistsOf(block()).length > 1 ? block().every : 4 : undefined });
-  });
-  const each = segments("Bars each", TURNS.map((value) => ({ name: value ? String(value) : "Chorus", value })), (every) => trade({ every: every || undefined }));
-  const turns = row("Bars Each", each.element);
-  const solo = cluster(undefined, row("Soloist", soloist.element), turns);
 
   const chips = h("div", { className: "chips", role: "group", ariaLabel: "Sections" });
   const parts = h("section", { className: "cluster", hidden: !isForm(block()) || all.length < 2 }, h("h3", {}, "Sections"), chips);
@@ -124,18 +98,13 @@ const blockScreen = (options: StructureOptions, index: number): MakeScreen => (s
 
   return {
     title: () => nameOf(block()),
-    elements: [solo, picks, repeats, parts, cluster(undefined, action("Play from Here", () => play(index)), now().length > 1 && remove)],
+    elements: [picks, repeats, parts, cluster(undefined, action("Play from Here", () => play(index)), now().length > 1 && remove)],
     show() {
-      const by = soloistsOf(block());
       const isEndless = timesOf(block()) === 0;
       times.show(timesOf(block()));
       count.hidden = isEndless;
       endless.ariaChecked = String(isEndless);
       repeats.hidden = !isForm(block()) && tailOf(block()) === undefined;
-      solo.hidden = block().play !== "solo";
-      soloist.show(SOLOISTS.find((each) => isSame(each.by, by))?.name);
-      turns.hidden = by.length < 2;
-      each.show(block().every ?? 0);
       showParts();
       showPicks();
     },

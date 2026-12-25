@@ -1,4 +1,4 @@
-import { evenTimes, writtenIn, type Section, type Walk } from "./arrangement.ts";
+import { writtenIn, type Section, type Walk } from "./arrangement.ts";
 import type { Block } from "./blocks.ts";
 import { meters, type Chart } from "./chart.ts";
 import { TICKS } from "./duration.ts";
@@ -8,7 +8,6 @@ const SONG = 120;
 const SHORT = 30;
 const LONG = 90;
 const MOST_SOLOS = 12;
-const TRADED = 4;
 
 const secondsOf = (chart: Chart, { bars }: Walk) => {
   const timing = meters(chart);
@@ -41,27 +40,19 @@ export function asRecorded(chart: Chart): Block[] {
   return [...intro, { play: "head", ...times(between(SONG / secondsOf(chart, form), 1, 8)) }, { play: "ending" }];
 }
 
-function withSolos(chart: Chart, solos: (seconds: number, form: Walk, refrain: Section[]) => Block[]): Block[] {
+export function performance(chart: Chart): Block[] {
   const { intro, seconds, refrain, form } = shapeOf(chart);
-  const again = seconds > LONG ? fromTheBridge(refrain, form.bars.length) : refrain;
-  const twice = seconds < SHORT && refrain.length === form.sections.length;
-  return [...intro, { play: "head", ...times(twice ? 2 : 1) }, ...solos(seconds, form, refrain), { play: "head", ...times(twice ? 2 : 1), ...over(again, form.sections) }, { play: "ending" }];
+  const isLong = seconds > LONG;
+  const again = isLong ? fromTheBridge(refrain, form.bars.length) : refrain;
+  const twice = seconds < SHORT && refrain.length === form.sections.length ? 2 : 1;
+  return [
+    ...intro,
+    { play: "head", ...times(twice) },
+    { play: "solo", ...times(isLong ? 1 : between(SOLOS / seconds, 1, MOST_SOLOS)), ...over(refrain, form.sections) },
+    { play: "head", ...times(twice), ...over(again, form.sections) },
+    { play: "ending" },
+  ];
 }
-
-export const performance = (chart: Chart): Block[] =>
-  withSolos(chart, (seconds, form, refrain) => [{ play: "solo", ...times(seconds > LONG ? 1 : between(SOLOS / seconds, 1, MOST_SOLOS)), ...over(refrain, form.sections) }]);
-
-export function trades(chart: Chart, every = TRADED): Block {
-  const block: Block = { play: "solo", by: ["you", "drums"], every };
-  return { ...block, ...times(evenTimes(block, writtenIn(chart).form.bars.length)) };
-}
-
-export const trading = (chart: Chart): Block[] =>
-  withSolos(chart, (seconds, form, refrain) => {
-    const block: Block = { play: "solo", by: ["you", "drums"], every: TRADED };
-    const count = refrain.reduce((sum, { bars }) => sum + bars, 0);
-    return [{ play: "solo", ...times(between(SOLOS / 3 / seconds, 1, 4)), ...over(refrain, form.sections) }, { ...block, ...times(evenTimes(block, count)), ...over(refrain, form.sections) }];
-  });
 
 export const loop = (): Block[] => [{ play: "solo", times: 0 }];
 

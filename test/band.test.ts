@@ -3,11 +3,11 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { GROOVES, grooveFor, grooveNamed, kitFor } from "../src/band/grooves.ts";
 import { CHARACTERS, tastesOf } from "../src/band/taste.ts";
-import { passAt, stage, type Pass } from "../src/music/arrangement.ts";
+import { passAt, stage } from "../src/music/arrangement.ts";
 import { TICKS } from "../src/music/duration.ts";
 import type { Block } from "../src/music/blocks.ts";
 import type { Chart } from "../src/music/chart.ts";
-import { recommended, trading } from "../src/music/recommend.ts";
+import { recommended } from "../src/music/recommend.ts";
 import type { Passage } from "../src/duo/passage.ts";
 import { counted, played, rung, styleOf } from "./performing.ts";
 import { changes, CYCLE } from "./tunes.ts";
@@ -39,30 +39,6 @@ GROOVES.forEach(({ id, name }, number) => {
       for (const passage of [counted(chart, style, ONCE), ...takes.map(({ passage }) => passage), rung(chart, style, takes.at(-1)!)]) assertInside(chart, passage);
       for (const { passage: { bass, bars }, pass } of takes) assert.ok(bass.length > pass.bars.length / 3, `${chart.song}: ${bass.length} notes in ${bars.length} bars`);
     });
-  });
-});
-
-const BLOCKS: Block[] = [{ play: "intro", over: { last: 4 } }, { play: "head" }, { play: "solo", by: ["bass"] }, { play: "solo", by: ["you", "drums"], every: 4 }, { play: "solo", by: ["drums"] }, { play: "head" }, { play: "ending" }];
-const inTurn = (pass: Pass, passage: Passage, by: string) => pass.turns.filter((turn) => turn.by === by).map(({ from, bars }) => {
-  const last = passage.bars[from + bars - 1];
-  return { start: passage.bars[from].at, end: last.at + last.ticks };
-});
-const inside = <T extends { at: number }>(notes: T[], { start, end }: { start: number; end: number }) => notes.filter(({ at }) => at >= start - 1 && at < end - 1);
-
-["swing", "ballad", "bossa", "latin", "six-eight", "funk", "rock"].forEach((id, number, all) => {
-  test(`${id}: solos and trades leave room for the player whose turn it is`, () => {
-    for (const chart of mine([CYCLE, ...local.filter((_, at) => at % (4 * all.length) === number)])) for (const blocks of [BLOCKS, trading(chart)]) {
-      for (const { pass, passage } of played({ chart, style: styleOf(id, { tastes: touched(3) }), seed: 5, blocks, most: 8 })) {
-        assertInside(chart, passage);
-        for (const turn of inTurn(pass, passage, "drums")) {
-          assert.ok(inside(passage.bass, turn).length <= 1, `${chart.song}: the bass rests`);
-          assert.ok(inside(passage.drums, turn).length > 2, `${chart.song}: the drums play`);
-        }
-        for (const turn of inTurn(pass, passage, "bass")) {
-          assert.ok(inside(passage.bass, turn).length > 1, `${chart.song}: a bass solo`);
-        }
-      }
-    }
   });
 });
 

@@ -14,7 +14,7 @@ Each module only knows the ones above it.
 | --- | --- | --- |
 | `src/music` | The chart format, chords, keys, transposition, harmonic analysis, reharmonisation ideas, words under notes | `chart.ts` |
 | `src/music/edit` | Every change to a chart as a function from one chart to the next: chords, notes, bars, signs, details | `chords.ts`, `notes.ts`, `form.ts` |
-| `src/music/arrangement.ts` | How a song is played: blocks such as head, solos, trades and ending, and the bars that each one plays | `blocks.ts`, `recommend.ts` |
+| `src/music/arrangement.ts` | How a song is played: blocks such as head, solos and ending, and the bars that each one plays | `blocks.ts`, `recommend.ts` |
 | `src/sheet` | Turns a chart into an SVG page and keeps every symbol apart. `paper.ts` holds the two sorts of paper: staves with the melody, and boxes with only the chords | `engrave.ts`, `fit.ts` |
 | `src/band` | Turns a chart into a bass line and drums, and plays them | `arrange.ts`, `player.ts` |
 | `src/editor` | The editor: one desk with the chart and its history, and one pad for each of chords, melody and form | `editor.ts`, `desk.ts` |
@@ -60,16 +60,15 @@ A chart is written once. A short list of blocks says how to play it:
 
 ```json
 [{"play": "intro"}, {"play": "head"}, {"play": "solo", "times": 3},
- {"play": "solo", "by": ["you", "drums"], "every": 4}, {"play": "head", "over": ["B", "C"]}, {"play": "ending"}]
+ {"play": "head", "over": ["B", "C"]}, {"play": "ending"}]
 ```
 
 - **`times`:** how often the block plays. `0` means until you move on.
 - **`over`:** the sections to play, `{"last": 8}` for the last bars, or your own bars for an intro or ending. A section that comes back gets a number: A1, A2, B, A3.
-- **`by` and `every`:** who solos, and how many bars each player gets in a trade.
 
 `recommend.ts` makes the structure from the chart. Your own structure is saved in your account, next to your key and tempo. An admin or the author can save one in the chart as `arrangement`, and then everyone starts with it.
 
-`arrangement.ts` is the only file that turns blocks into bars. `stage` puts your own intro and ending around the chart. `passAt` gives the bars, sections and turns of one time through a block, and `after` says what comes next. The player, the band and the timeline all read the same pass.
+`arrangement.ts` is the only file that turns blocks into bars. `stage` puts your own intro and ending around the chart. `passAt` gives the bars and sections of one time through a block, and `after` says what comes next. The player, the band and the timeline all read the same pass.
 
 ## The controls
 
@@ -81,15 +80,15 @@ A chart is written once. A short list of blocks says how to play it:
 
 One small neural network writes the bass and the drums together. It learned everything from recordings and MIDI files: there are no chance tables, no planner and no style rules in the code. At each step it first chooses the drum hit, then the bass note. Each player hears everything that both have played before. The network runs in the browser, in a worker, and works offline.
 
-- **Scene:** `src/band/arrange.ts` turns one pass into cells: a bar with its chords, its section and who solos.
+- **Scene:** `src/band/arrange.ts` turns one pass into cells: a bar with its chords, its section and how far the solos have built.
 - **Grooves:** `grooves.ts` lists every groove, from Swing to Rock, Soul, Shuffle, Country, Reggae and Disco. A chart whose `feel` is the name of a groove starts with it; other charts use the groove of their style.
 - **Taste:** eight controls that the network learned from the data, such as how busy the bass is or how much the drummer talks. The two strongest of each player make a pad. `taste.ts` holds the characters. A slider that you do not move stays with the network.
 
 `src/duo` holds the network and everything around it:
 
-- **Frames:** `frames.ts` says what the players can see at each beat: this chord and the next, the melody, the place in the bar, the section, the bars that are left, the chorus and the soloist.
-- **Duet:** `duet.ts` draws one step after the other from `net.ts`, with the odds that the network gives. Bass solos and drum solos come from the same network. While the drums solo, the bass rests.
-- **Limits:** `playable.ts` keeps the drums inside two hands and two feet, and the network has only the notes of a bass. One rule of taste is left: outside a bass solo, a half step never jumps an octave, because the network did that more often than real players do.
+- **Frames:** `frames.ts` says what the players can see at each beat: this chord and the next, the melody, the place in the bar, the section, the bars that are left, the chorus and the block.
+- **Duet:** `duet.ts` draws one step after the other from `net.ts`, with the odds that the network gives. The network only accompanies: you play the solos.
+- **Limits:** `playable.ts` keeps the drums inside two hands and two feet, and the network has only the notes of a bass. One rule of taste is left: a half step never jumps an octave, because the network did that more often than real players do.
 - **Touch:** `touch.ts` is a second, tiny network. It says how hard and how early or late each drum hit is. `render.ts` turns steps into notes.
 - **Stream:** `compose.ts` gives one phrase at a time. A change of settings keeps what is playing and writes the rest again.
 

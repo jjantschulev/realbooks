@@ -4,10 +4,10 @@ import type { FeltCell } from "../band/grooves.ts";
 import type { BassNote, DrumHit } from "../band/notes.ts";
 import { wishesOf } from "../band/taste.ts";
 import { brushed, stirred } from "./brushes.ts";
-import { write, type Given } from "./duet.ts";
+import { write } from "./duet.ts";
 import { seen, spotsOf, type Spot } from "./frames.ts";
 import { timingFor, type Timing } from "./grid.ts";
-import { HOLD, REST, type Net, type Played, type Setting } from "./net.ts";
+import type { Net, Played, Setting } from "./net.ts";
 import { isPlayable } from "./playable.ts";
 import { articulated, hitsFrom, latenessOf, levelsOf, loudnessOf, notesFrom, pluckedFrom } from "./render.ts";
 import type { Stick, Strikes } from "./touch.ts";
@@ -43,12 +43,6 @@ function handsFor(scene: Scene, timing: Timing, { net, strikes }: Brain) {
   };
 }
 
-function restsIn({ by, beats }: FeltCell, isEntry: boolean, { slots }: Timing): Given[] {
-  if (by !== "drums") return Array.from({ length: beats }, () => ({ isSolo: by === "bass" }));
-  const landing = isEntry ? slots / 2 : -1;
-  return Array.from({ length: beats }, (_, beat) => ({ bass: Array.from({ length: slots }, (_, slot) => (beat * slots + slot > landing ? REST : beat + slot ? HOLD : undefined)) }));
-}
-
 export function* compose(order: Order, brain: Brain): Generator<Chunk> {
   const { net } = brain;
   const scene = sceneOf(order);
@@ -68,8 +62,8 @@ export function* compose(order: Order, brain: Brain): Generator<Chunk> {
     const end = now.at(-1)!;
     const [from, until] = [now[0].at, end.at + end.beats * end.unit];
     const beats = seen([...before.flatMap(({ spots }) => spots), ...cells.slice(now[0].index).flatMap((cell) => spots.get(cell)!), ...later]);
-    const given = now.flatMap((cell) => restsIn(cell, cells[cell.index - 1]?.by !== "drums", timing));
-    const written = write(net, { setting, beats, past: before.flatMap(({ played }) => played), given }, isAllowed, dice(2, number));
+    const count = now.reduce((sum, { beats }) => sum + beats, 0);
+    const written = write(net, { setting, beats, past: before.flatMap(({ played }) => played), count }, isAllowed, dice(2, number));
     let beat = 0;
     const said = now.map((cell): Said => ({ at: cell.at, index: cell.index, spots: spots.get(cell)!, played: written.slice(beat, (beat += cell.beats)) }));
 

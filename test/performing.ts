@@ -17,15 +17,15 @@ export const brain = () => (opened ??= openBrain(new Uint8Array(read(MODEL)).buf
 export const styleOf = (id: string, change: Partial<Style> = {}): Style => ({ groove: grooveNamed(id), kit: kitFor(grooveNamed(id), ""), tempo: 140, tastes: tastesOf(CLASSIC), ...change });
 
 export type Played = { pass: Pass; passage: Passage };
-export type Setting = { chart: Chart; style: Style; seed: number; blocks: Block[]; most?: number };
+export type Setting = { chart: Chart; style: Style; seed: number; blocks: Block[]; most?: number; band?: Brain };
 
-export function played({ chart, style, seed, blocks, most = Infinity }: Setting): Played[] {
+export function played({ chart, style, seed, blocks, most = Infinity, band = brain() }: Setting): Played[] {
   const staged = stage(chart, blocks);
   const all: Played[] = [];
   let before: Said[] = [];
   for (let at = opening(staged); at && all.length < most && passAt(staged, at).bars.length; at = after(staged, at)) {
     const performance = { chart: staged.chart, style, seed, pass: passAt(staged, at), later: passesFrom(staged, after(staged, at), FORESEEN) };
-    const passage = [...compose({ ...performance, before, from: 0 }, brain())].reduce(joined, blank(outlineOf(performance)));
+    const passage = [...compose({ ...performance, before, from: 0 }, band)].reduce(joined, blank(outlineOf(performance)));
     before = remembered(before, passage);
     all.push({ pass: performance.pass, passage });
   }
