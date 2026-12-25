@@ -1,7 +1,7 @@
 import { openKernel, type Kernel } from "./kernel.ts";
 
 export type Table = { rows: number; width: number; data: Float32Array };
-export type Players = Record<string, { bass: number; drums: number }>;
+export type Players = Record<string, { bass: number; drums: number; roots: number[] }>;
 export type Sizes = { width: number; heads: number; horizon: number; counts: { over: number; blocks: number }; combos: number[]; grooves: string[]; players: Players };
 export type Weights = Sizes & { kernel: Kernel; table: (name: string) => Table };
 

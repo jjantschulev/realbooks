@@ -2,10 +2,11 @@ import { ahead, sceneOf, type Performance, type Scene } from "../band/arrange.ts
 import { phrasesOf } from "../band/form.ts";
 import type { FeltCell } from "../band/grooves.ts";
 import type { BassNote, DrumHit } from "../band/notes.ts";
+import { mix } from "../band/random.ts";
 import { wishesOf } from "../band/taste.ts";
 import { brushed, stirred } from "./brushes.ts";
 import { write } from "./duet.ts";
-import { seen, spotsOf, type Spot } from "./frames.ts";
+import { LANDING, seen, spotsOf, type Spot } from "./frames.ts";
 import { timingFor, type Timing } from "./grid.ts";
 import type { Net, Played, Setting } from "./net.ts";
 import { isPlayable } from "./playable.ts";
@@ -21,6 +22,16 @@ export const REMEMBERED = 16;
 const USUAL_TEMPO = 120;
 const [SLOW, QUICK] = [-1.5, 1.5];
 const LOOSE = 0.7;
+
+function along(steps: number[], x: number) {
+  const at = Math.min(steps.length - 2, Math.floor(x * (steps.length - 1)));
+  return mix(steps[at], steps[at + 1], x * (steps.length - 1) - at);
+}
+
+function landingFor({ style: { groove, tastes }, dice }: Scene, { players }: Net) {
+  const [share, random] = [along(players[groove.id].roots, tastes.bass.outside), dice(8)];
+  return () => (random() < share ? LANDING.root : LANDING.elsewhere);
+}
 
 function settingFor({ style: { groove, tastes }, bpm }: Scene, { grooves, players }: Net): Setting {
   const { bass, drums } = players[groove.id];
@@ -51,7 +62,7 @@ export function* compose(order: Order, brain: Brain): Generator<Chunk> {
   const setting = settingFor(scene, net);
   const isAllowed = net.combos.map((bits) => isPlayable(bits, kit.hands));
   const { barsAfter, outlooks } = ahead(order, swing);
-  const spots = spotsOf(scene, timing, barsAfter);
+  const spots = spotsOf(scene, timing, barsAfter, landingFor(scene, net));
   const later = outlooks.flatMap(({ barsAfter, ...outlook }) => [...spotsOf(outlook, timing, barsAfter).values()].flat());
   const drumming = handsFor(scene, timing, brain);
   let before = order.before.slice(-REMEMBERED);

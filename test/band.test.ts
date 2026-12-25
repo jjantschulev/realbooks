@@ -1,16 +1,19 @@
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
+import { chorusOf } from "../src/band/form.ts";
 import { GROOVES, grooveFor, grooveNamed, kitFor } from "../src/band/grooves.ts";
 import { CHARACTERS, tastesOf } from "../src/band/taste.ts";
+import { tonesOf } from "../src/band/tones.ts";
 import { passAt, stage } from "../src/music/arrangement.ts";
 import { TICKS } from "../src/music/duration.ts";
 import type { Block } from "../src/music/blocks.ts";
 import type { Chart } from "../src/music/chart.ts";
 import { recommended } from "../src/music/recommend.ts";
+import { heardAs } from "../src/duo/harmony.ts";
 import type { Passage } from "../src/duo/passage.ts";
 import { counted, played, rung, styleOf } from "./performing.ts";
-import { changes, CYCLE } from "./tunes.ts";
+import { changes, CYCLE, RHYTHM } from "./tunes.ts";
 
 const TUNE = "Cmaj7 | A7b9 | Dm7 G7 | Em7b5 A7 | Dm7 | Db7 | Cmaj7/E Ebdim7 | N.C.";
 const [shard, shards] = (process.env.SHARD ?? "0/1").split("/").map(Number);
@@ -55,6 +58,26 @@ test("the band leaves no more bars empty than real bands do", () => {
     assert.ok(bass <= EMPTY_IN_REAL_BANDS * 1.5 && drums <= EMPTY_IN_REAL_BANDS, `${id}: ${bass.toFixed(3)} of the bars without bass, ${drums.toFixed(3)} without drums`);
   }
 });
+
+const GROUNDED = [{ name: "Steady", least: 0.92 }, { name: "Classic", least: 0.85 }];
+
+for (const { name, least } of GROUNDED)
+  test(`${name}: the bass sounds the root on nearly every new chord`, () => {
+    const { touches } = CHARACTERS.find((character) => character.name === name)!;
+    for (const { id } of mine(GROOVES)) {
+      const style = styleOf(id, { tastes: tastesOf(touches) });
+      const landings = played({ chart: RHYTHM, style, seed: 5, blocks: [{ play: "head" }, { play: "solo", times: 4 }] }).flatMap(({ pass, passage: { bass } }) => {
+        const chords = chorusOf(RHYTHM, pass.bars, style.groove).cells.flatMap(({ harmony }) => harmony);
+        const fresh = chords.filter((chord, at) => at === 0 || heardAs(chords[at - 1]).root !== heardAs(chord).root);
+        return fresh.map((chord) => {
+          const moment = chord.at + TICKS / 4;
+          const note = bass.findLast(({ at, ticks }) => at <= moment && at + ticks > moment);
+          return Number(note !== undefined && tonesOf(chord)[note.midi % 12] === "root");
+        });
+      });
+      assert.ok(average(landings) >= least, `${id}: ${average(landings).toFixed(2)} of ${landings.length} chords`);
+    }
+  });
 
 test("the recommended structure of every local chart has bars to play", () => {
   for (const chart of mine(local)) for (const style of ["swing", "pop-rock"]) {

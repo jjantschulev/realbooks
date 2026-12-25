@@ -12,11 +12,21 @@ const PARTS: Record<Block["play"], number> = { head: 1, solo: 2, intro: 5, endin
 const [LONGEST_BAR, LAST_CHORUS, LAST_BARS, FURTHEST] = [8, 4, 8, 8];
 const UNKNOWN = { place: 18, count: 12, chorus: 5, tail: 9, melody: 51 };
 const ONE_PIECE = 16;
+export const LANDING = { unknown: 0, root: 1, elsewhere: 2 };
 const MELODY = { lowest: 48, highest: 96 };
 
 const placed = (bars: number | undefined) => (bars === undefined ? UNKNOWN.place : bars < 12 ? bars : bars < 16 ? 12 + ((bars - 12) >> 1) : bars < 24 ? 14 : bars < 32 ? 15 : 16);
 const counted = (bars: number | undefined) => (bars === undefined ? UNKNOWN.count : Math.min(11, bars < 4 ? bars : 4 + ((bars - 4) >> 3)));
 const inRange = (midi: number) => (midi < MELODY.lowest ? midi + 12 * Math.ceil((MELODY.lowest - midi) / 12) : midi > MELODY.highest ? midi - 12 * Math.ceil((midi - MELODY.highest) / 12) : midi);
+
+function landingsBy(land: () => number) {
+  let [under, landing] = [NO_CHORD, LANDING.unknown];
+  return (root: number, isBarStart: boolean) => {
+    if (isBarStart || root !== under) landing = root === NO_CHORD ? LANDING.unknown : land();
+    under = root;
+    return landing;
+  };
+}
 
 type Bar = { cells: Outlook["cells"]; position: number };
 
@@ -25,10 +35,11 @@ function barsIn(cells: Outlook["cells"]): Bar[] {
   return written.flatMap(({ cells, position }) => (cells.some(({ beats }) => beats !== cells[0].beats) ? [{ cells, position }] : cells.map((cell): Bar => ({ position, cells: [cell] }))));
 }
 
-export function spotsOf({ pass, cells, melody }: Outlook, timing: Timing, barsAfter: number | undefined): Map<Cell, Spot[]> {
+export function spotsOf({ pass, cells, melody }: Outlook, timing: Timing, barsAfter: number | undefined, land = () => LANDING.unknown): Map<Cell, Spot[]> {
   const { play } = pass.block;
   const bars = barsIn(cells);
   const chords = cells.flatMap(({ harmony }) => harmony);
+  const landingAt = landingsBy(land);
   const isForm = play === "head" || play === "solo";
   const isKnown = isForm && !(pass.sections.length < 2 && bars.length > ONE_PIECE);
   const sung = melody?.map((note) => ({ ...note, midi: inRange(note.midi) }));
@@ -46,8 +57,9 @@ export function spotsOf({ pass, cells, melody }: Outlook, timing: Timing, barsAf
       return [cell, Array.from({ length: cell.beats }, (_, beat): Spot => {
         const tick = cell.at + beat * cell.unit;
         const chord: Chord | undefined = cell.harmony.length ? chords.findLast((each) => each.at <= tick + 1) : undefined;
+        const harmony = chord ? heardAs(chord) : SILENT;
         return {
-          harmony: chord ? heardAs(chord) : SILENT,
+          harmony,
           slots,
           melody: tokens?.slice(beat * slots, (beat + 1) * slots) ?? Array.from({ length: slots }, () => UNKNOWN.melody),
           place: {
@@ -57,6 +69,7 @@ export function spotsOf({ pass, cells, melody }: Outlook, timing: Timing, barsAf
             chorus: pass.chorus === undefined ? UNKNOWN.chorus : Math.min(LAST_CHORUS, pass.chorus),
             who: PARTS[play],
             tail: barsAfter === undefined ? UNKNOWN.tail : Math.min(LAST_BARS, barsAfter + bars.length - 1 - index),
+            land: landingAt(harmony.root, from + beat === 0),
           },
         };
       })];

@@ -18,7 +18,7 @@ export const SWITCHES = { bass: "bassOn", drums: "drumsOn" } as const;
 
 const CORNERS: Record<Part, PadCorners> = { bass: ["Walking", "Restless", "Anchor", "Searching"], drums: ["Driving", "Explosive", "Gentle", "Chatty"] };
 const ACROSS: Record<Part, { label: string; words: string[] }> = {
-  bass: { label: "Bass notes", words: ["Inside", "Balanced", "Outside"] },
+  bass: { label: "Bass notes", words: ["Rooted", "Balanced", "Outside"] },
   drums: { label: "Drum talk", words: ["Steady time", "Some answers", "Conversation"] },
 };
 const UP: Record<Part, { label: string; words: string[] }> = {
