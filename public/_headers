@@ -2,3 +2,5 @@
   Strict-Transport-Security: max-age=31536000
 /sounds/*.mp3
   Cache-Control: public, max-age=31536000, immutable
+/band/*
+  Cache-Control: public, max-age=31536000, immutable

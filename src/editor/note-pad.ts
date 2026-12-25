@@ -1,5 +1,5 @@
 import { h, icon } from "../dom";
-import { sound } from "../band/player";
+import { sound } from "../band/output";
 import { hasNotes, isNote } from "../music/chart";
 import { parseDuration, ticksOf } from "../music/duration";
 import { canTie, eraseNote, holdOn, noteAt, noteBefore, repitch, resize, soundAt, toggleTie, writeNote } from "../music/edit/notes";

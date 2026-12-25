@@ -8,15 +8,14 @@ import { fitsOf, type Fit } from "../music/scale.ts";
 import { spansOf } from "../music/timeline.ts";
 
 export type Harmony = { at: number; ticks: number; symbol: string; chord: Chord; fits: Fit[]; tonic: number };
-export type Close = "four" | "phrase" | "section" | "form" | "block";
-export type Cell = { at: number; index: number; position: number; beats: number; unit: number; harmony: Harmony[]; place: number; closes?: Close };
+export type Cell = { at: number; index: number; position: number; beats: number; unit: number; harmony: Harmony[]; place: number };
 export type Chorus = { cells: Cell[]; bars: { bar: number; at: number; ticks: number }[]; ticks: number; bpm: (tempo: number) => number };
 
 const GROUPS: Record<string, number[]> = { "2/2": [4], "4/4": [4], "3/4": [3], "2/4": [2], "5/4": [3, 2], "6/4": [3, 3], "6/8": [3, 3], "3/8": [3], "9/8": [3, 3, 3], "12/8": [3, 3, 3, 3] };
 const DOTTED: Record<string, number[]> = { "6/8": [2], "9/8": [3], "12/8": [4] };
 const PHRASE = 8;
 
-type Placed = Omit<Cell, "index" | "place" | "closes"> & { opens: boolean; section: string };
+type Placed = Omit<Cell, "index" | "place"> & { opens: boolean };
 
 export function chorusOf(chart: Chart, order: number[], { compound = false } = {}): Chorus {
   const timing = meters(chart);
@@ -25,13 +24,11 @@ export function chorusOf(chart: Chart, order: number[], { compound = false } = {
   const bars: Chorus["bars"] = [];
   const placed: Placed[] = [];
   let at = 0;
-  let section = "";
   order.forEach((bar, position) => {
     const { time, ticks } = timing[bar];
     const dotted = compound ? DOTTED[time] : undefined;
     const unit = dotted ? TICKS * 1.5 : time.endsWith("/8") ? TICKS / 2 : TICKS;
     const groups = dotted ?? GROUPS[time] ?? [Math.round(barTicks(time) / unit)];
-    section = chart.bars[bar].section ?? section;
     groups.reduce((from, beats, group) => {
       const until = from + beats * unit;
       const onBeat = (tick: number) => Math.min(until, Math.max(from, Math.ceil((tick - 0.01) / unit) * unit));
@@ -41,7 +38,7 @@ export function chorusOf(chart: Chart, order: number[], { compound = false } = {
         const { tonality } = chords.get(spot(bar, index))!;
         return [{ at: at + begin, ticks: end - begin, symbol: span.symbol, chord, fits: fitsOf(chord, tonality), tonic: pitchClass(parsePitch(tonality.tonic)) }];
       });
-      placed.push({ at: at + from, position, beats, unit, harmony, section, opens: group === 0 && opensPhrase(chart, order, position) });
+      placed.push({ at: at + from, position, beats, unit, harmony, opens: group === 0 && opensPhrase(chart, order, position) });
       return until;
     }, 0);
     bars.push({ bar, at, ticks });
@@ -52,12 +49,7 @@ export function chorusOf(chart: Chart, order: number[], { compound = false } = {
 
 function inPhrases(placed: Placed[]): Cell[] {
   let place = -1;
-  const places = placed.map(({ opens }) => (place = opens || place === PHRASE - 1 ? 0 : place + 1));
-  return placed.map(({ opens, section, ...cell }, index) => {
-    const next = placed[index + 1];
-    const closes = !next ? "form" : places[index + 1] === 0 ? (next.section === section ? "phrase" : "section") : places[index] === 3 ? "four" : undefined;
-    return { ...cell, index, place: places[index], closes };
-  });
+  return placed.map(({ opens, ...cell }, index) => ({ ...cell, index, place: (place = opens || place === PHRASE - 1 ? 0 : place + 1) }));
 }
 
 function opensPhrase({ bars }: Chart, order: number[], position: number) {

@@ -1,0 +1,11 @@
+[
+  {"id": "BT01", "out": 0.0, "energy": 0.1, "max": 110, "bars": ["sweep@1:.72 swish@2:.42 sweep@3:.68 swish@4:.46"]},
+  {"id": "BT02", "out": 0.05, "energy": 0.2, "max": 130, "bars": ["sweep@1:.72 sweep@3:.68"]},
+  {"id": "BT03", "out": 0.1, "energy": 0.3, "max": 320, "min": 75, "bars": ["sweep@1:.70 sweep@3:.66"]},
+  {"id": "BT04", "out": 0.15, "energy": 0.35, "max": 320, "min": 75, "bars": ["swish@2:.55 swish@4:.58"]},
+  {"id": "BT05", "out": 0.15, "energy": 0.55, "max": 320, "min": 150, "bars": ["swish@1:.58 swish@2:.74 swish@3:.58 swish@4:.76"]},
+  {"id": "BT06", "out": 0.2, "energy": 0.6, "max": 320, "min": 150, "bars": ["swish@1:.58 swish@2:.70 swish@3:.58 swish@4:.72"]},
+  {"id": "BT07", "out": 0.1, "energy": 0.25, "max": 320, "bars": ["sweep@1:.70 sweep@3:.66"]},
+  {"id": "BT08", "out": 0.25, "energy": 0.5, "max": 320, "min": 75, "bars": ["sweep@1:.62 sweep@3:.60"]},
+  {"id": "BT09", "out": 0.65, "energy": 0.5, "max": 100, "bars": ["swish@1:.50 swish@1.51:.62 swish@2:.50 swish@2.51:.62 swish@3:.50 swish@3.51:.62 swish@4:.50 swish@4.51:.64"]}
+]

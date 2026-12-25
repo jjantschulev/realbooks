@@ -8,7 +8,7 @@ const CACHES = { pages: "pages-v2", shell: "shell-v2", data: "data-v1", sounds: 
 
 export async function registerOffline() {
   if (!("serviceWorker" in navigator)) return;
-  await Promise.all([navigator.serviceWorker.register("/sw.js"), loadChartStage(), loadChartFonts()]);
+  const [{ BAND_SCRIPT }] = await Promise.all([loadChartStage(), loadChartFonts(), navigator.serviceWorker.register("/sw.js")]);
   await navigator.serviceWorker.ready;
   const assets = performance
     .getEntriesByType("resource")
@@ -16,7 +16,7 @@ export async function registerOffline() {
     .filter((url) => url.origin === location.origin && url.pathname.startsWith("/assets/"))
     .map((url) => url.pathname);
   const shell = await caches.open(CACHES.shell);
-  await shell.addAll(["/", ...new Set(assets)]);
+  await shell.addAll([...new Set(["/", BAND_SCRIPT, ...assets])]);
 }
 
 const AT_ONCE = 6;
@@ -52,8 +52,8 @@ export async function keepOffline(catalog: Catalog) {
   await keep(CACHES.data, [chartPath(""), ...[...songs, ...catalog.songs.filter(({ rank, created }) => created || rank <= TOP_KEPT)].filter(hasChart).map(({ slug }) => chartPath(slug))]);
   await keepOnly(CACHES.pages, songs.filter((song) => !leadsWithChart(song)).flatMap(pagesOf));
   if (!charted.length) return;
-  const { soundsOf, SOUNDS } = await loadChartStage();
-  await keepOnly(CACHES.sounds, charted.flatMap(soundsOf), SOUNDS);
+  const { soundsOf, BAND_FILES, SOUNDS } = await loadChartStage();
+  await keepOnly(CACHES.sounds, [...BAND_FILES, ...charted.flatMap(soundsOf)], [...BAND_FILES, ...SOUNDS]);
 }
 
 export const forgetOffline = () => ("caches" in window ? Promise.all([caches.delete(CACHES.data), caches.delete(CACHES.pages)]) : Promise.resolve());

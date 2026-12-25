@@ -1,5 +1,5 @@
 import { h, icon } from "../dom";
-import { sound } from "../band/player";
+import { sound } from "../band/output";
 import { barTicks, hasNotes, type Chart } from "../music/chart";
 import { NO_CHORD, parseChord, writeChord as nameChord } from "../music/chord";
 import { ticksOf } from "../music/duration";

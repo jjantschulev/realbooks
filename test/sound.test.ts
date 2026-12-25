@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { statSync } from "node:fs";
 import { test } from "node:test";
-import type { BassNote } from "../src/band/bass.ts";
+import type { BassNote } from "../src/band/notes.ts";
 import { dice } from "../src/band/random.ts";
 import { TICKS } from "../src/music/duration.ts";
 import { fingers, STRINGS, type Pluck } from "../src/sound/fingers.ts";

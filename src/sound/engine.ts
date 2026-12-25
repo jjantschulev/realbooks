@@ -1,5 +1,5 @@
 import type { BassSound } from "../band/basses.ts";
-import type { DrumHit } from "../band/drums.ts";
+import type { DrumHit } from "../band/notes.ts";
 import { strike } from "../band/keys.ts";
 import type { Kit } from "../band/kits.ts";
 import type { Part } from "../band/taste.ts";

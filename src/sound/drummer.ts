@@ -1,4 +1,4 @@
-import type { DrumHit } from "../band/drums.ts";
+import type { DrumHit } from "../band/notes.ts";
 import type { Voice } from "../band/phrases.ts";
 import type { Pack } from "./packs.ts";
 import type { Sprite } from "./sprite.ts";

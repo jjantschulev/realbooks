@@ -1,4 +1,4 @@
-import type { BassNote } from "../band/bass.ts";
+import type { BassNote } from "../band/notes.ts";
 import { dice } from "../band/random.ts";
 import { TICKS } from "../music/duration.ts";
 
