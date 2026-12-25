@@ -18,7 +18,9 @@ Each module only knows the ones above it.
 | `src/sheet` | Turns a chart into an SVG page and keeps every symbol apart. `paper.ts` holds the two sorts of paper: staves with the melody, and boxes with only the chords | `engrave.ts`, `fit.ts` |
 | `src/band` | Turns a chart into a bass line and drums, and plays them | `arrange.ts`, `player.ts` |
 | `src/editor` | The editor: one desk with the chart and its history, and one pad for each of chords, melody and form | `editor.ts`, `desk.ts` |
-| `src/structure` | The timeline in the bottom bar and the window that changes the structure | `timeline.ts`, `panel.ts` |
+| `src/stack.ts`, `src/controls.ts` | A sheet of stacked screens, and the rows, switches and sliders that every screen uses | `createStack` |
+| `src/structure` | The timeline in the bottom bar and the screens that change the structure | `timeline.ts`, `screens.ts` |
+| `src/playback` | The Playback screen, with one screen each for the bass and the drums | `playback-screen.ts` |
 | `src/*.ts` | The app: home, viewer, chart screen, account, offline storage | `main.ts` |
 | `worker` | Sign-in with Whop, sync, `/pages/…` from R2, `/api/charts/…` from D1 | `index.ts` |
 | `scripts/import` | Reads public chord and melody collections and joins them to one library | `merge.ts`, `publish.ts` |
@@ -68,6 +70,12 @@ A chart is written once. A short list of blocks says how to play it:
 `recommend.ts` makes the structure from the chart. Your own structure is saved in your account, next to your key and tempo. An admin or the author can save one in the chart as `arrangement`, and then everyone starts with it.
 
 `arrangement.ts` is the only file that turns blocks into bars. `stage` puts your own intro and ending around the chart. `passAt` gives the bars, sections and turns of one time through a block, and `after` says what comes next. The player, the band and the timeline all read the same pass.
+
+## The controls
+
+- **Menu:** a short list of choices or switches. It has one level.
+- **Sheet:** everything longer. The first screen shows the common settings, and a row opens the next screen.
+- **Glass:** only controls that float over the music use it. The strip behind the clock stays solid, because iOS blurs what is under it.
 
 ## The band
 

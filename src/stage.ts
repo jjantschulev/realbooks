@@ -1,4 +1,3 @@
-import type { IconName } from "./dom";
 import type { Opened } from "./library";
 import type { MenuItem, Popovers } from "./popover";
 
@@ -8,7 +7,7 @@ export type Stage = {
   element: HTMLElement;
   footer?: HTMLElement;
   heading: () => { title: string; subtitle: string };
-  display: () => { icon: IconName; items: MenuItem[] };
+  view: () => { isChanged: boolean; layouts: MenuItem[]; layers: HTMLElement[] };
   versions?: () => MenuItem[];
   advance: (direction: 1 | -1) => boolean;
   editing?: () => Tools | undefined;

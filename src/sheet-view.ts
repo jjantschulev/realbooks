@@ -32,8 +32,10 @@ export function sheetView() {
   let print: Print | undefined;
   let spots = new Map<string, Box>();
 
+  const room = () => pane.clientHeight - parseFloat(getComputedStyle(pane).paddingBottom);
+
   function draw(reading: Reading, fit: Fit): boolean {
-    const size = { width: pane.clientWidth, height: pane.clientHeight };
+    const size = { width: pane.clientWidth, height: room() };
     if (!size.width || !size.height) return false;
     print = fit === "width" ? printToWidth(reading, size.width) : printToFit(reading, size);
     const { page, space, margin } = print;
@@ -56,7 +58,7 @@ export function sheetView() {
     if (!box || !print || pane.scrollHeight <= pane.clientHeight + 4) return;
     const top = (box.top + print.margin.y) * print.space - pane.scrollTop;
     const bottom = (box.bottom + print.margin.y) * print.space - pane.scrollTop;
-    if (top < 60 || bottom > pane.clientHeight * to - 20) pane.scrollTo({ top: pane.scrollTop + top - Math.max(60, pane.clientHeight * from), behavior: "smooth" });
+    if (top < 60 || bottom > room() * to - 20) pane.scrollTo({ top: pane.scrollTop + top - Math.max(60, room() * from), behavior: "smooth" });
   }
 
   function pointAt({ clientX, clientY }: { clientX: number; clientY: number }): Point {

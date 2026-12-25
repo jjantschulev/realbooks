@@ -17,21 +17,25 @@ type Options = {
 
 export function viewer({ song, opened, makeStage, open, moved, close, shuffle }: Options) {
   const popovers = createPopovers();
-  const title = h("div", { className: "title" });
+  const title = h("span", { className: "title" });
   const subtitle = h("div", { className: "subtitle" });
+  const heading = h("button", { className: "heading" }, h("div", { className: "name-line" }, title, icon("down")), subtitle);
   const star = h("button", { className: "star", ariaLabel: "Favourite", onclick: () => toggleFavourite(song) });
   const back = h("button", { className: "back", ariaLabel: "Back", onclick: close }, icon("back"));
   const leading = h("div", { className: "actions" });
   const trailing = h("div", { className: "actions" });
   const random = h("button", { className: "random", ariaLabel: "Random song", onclick: shuffle }, icon("shuffle"));
-  const books = h("button", { className: "switch", ariaLabel: "Other versions" }, icon("books"));
-  const display = h("button", { className: "display", ariaLabel: "Display" });
-  const booksMenu = h("div", { className: "menu" });
-  const displayMenu = h("div", { className: "menu" });
-  popovers.attach(books, booksMenu);
-  popovers.attach(display, displayMenu);
+  const view = h("button", { className: "view", ariaLabel: "View" }, icon("view"));
+  const versionsMenu = h("div", { className: "menu middle", ariaLabel: "Versions" });
+  const viewMenu = h("div", { className: "menu panel", ariaLabel: "View" });
+  const menuOf = (items: MenuItem[]) => items.map((item) => menuItem({ ...item, select: () => (popovers.close(), item.select()) }));
+  popovers.attach(heading, versionsMenu, () => versionsMenu.replaceChildren(...menuOf(versions())));
+  popovers.attach(view, viewMenu, () => {
+    const { layouts, layers } = stage!.view();
+    viewMenu.replaceChildren(...menuOf(layouts), ...(layers.length ? [h("div", { className: "layers" }, ...layers)] : []));
+  });
 
-  const bar = h("header", { className: "bar" }, leading, h("div", { className: "heading" }, title, subtitle), trailing, booksMenu, displayMenu);
+  const bar = h("header", { className: "bar" }, leading, heading, trailing, versionsMenu, viewMenu);
   const root = h("div", { className: "viewer" }, bar);
   root.addEventListener("animationend", (event) => event.target === root && root.classList.remove("entering"));
   popovers.guard(root);
@@ -53,19 +57,16 @@ export function viewer({ song, opened, makeStage, open, moved, close, shuffle }:
     if (!stage) return;
     const editing = stage.editing?.();
     fill(leading, editing?.leading ?? [back]);
-    fill(trailing, editing?.trailing ?? [random, books, display, star]);
-    const heading = stage.heading();
-    title.textContent = heading.title;
-    subtitle.textContent = heading.subtitle;
+    fill(trailing, editing?.trailing ?? [random, view, star]);
+    const names = stage.heading();
+    title.textContent = names.title;
+    subtitle.textContent = names.subtitle;
     const favourite = isFavourite(song);
     star.replaceChildren(icon(favourite ? "starred" : "star"));
     star.classList.toggle("on", favourite);
     const items = versions();
-    books.hidden = items.length < 2;
-    booksMenu.replaceChildren(...items.map((item) => menuItem({ ...item, select: () => (popovers.close(), item.select()) })));
-    const { icon: name, items: modes } = stage.display();
-    display.replaceChildren(icon(name));
-    displayMenu.replaceChildren(...modes.map((item) => menuItem({ ...item, select: () => (popovers.close(), item.select()) })));
+    heading.disabled = editing !== undefined || (items.length < 2 && !items.some(({ note }) => note));
+    view.classList.toggle("on", stage.view().isChanged);
   }
 
   const current = makeStage({ refresh, popovers, moved, close });

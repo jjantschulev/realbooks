@@ -63,9 +63,10 @@ export const pager = (catalog: Catalog, scan: Scan, startPage: number): MakeStag
       const { song } = catalog.scanAt(book, current) ?? scan;
       return { title: song.title, subtitle: song.by || `${book.name} · ${current} of ${book.pages}` };
     },
-    display: () => ({
-      icon: mode(),
-      items: DISPLAY_MODES.map((option) => ({ label: MODES[option], leading: icon(option), checked: option === mode(), select: () => scanDisplay.set({ mode: option }) })),
+    view: () => ({
+      isChanged: false,
+      layers: [],
+      layouts: DISPLAY_MODES.map((option) => ({ label: MODES[option], leading: icon(option), checked: option === mode(), select: () => scanDisplay.set({ mode: option }) })),
     }),
     advance,
     destroy() {

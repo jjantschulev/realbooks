@@ -20,12 +20,14 @@ export function createEditor({ view, chart, at, tabs, lead, changed }: Options) 
   view.marks.append(marks);
   const undo = key(icon("undo"), desk.undo, { name: "Undo" });
   const redo = key(icon("redo"), desk.redo, { name: "Redo" });
+  const tabsBar = segments("Edit", tabs.map(({ name }, value) => ({ name, value })), (tab) => show(pads[tab]));
+  tabsBar.show(0);
   const tools = h("div", { className: "tools" });
   const keys = h("div", { className: "keyboard" });
   const element = h("div", { className: "desk" },
     h("div", { className: "desk-line" },
       ...lead,
-      tabs.length > 1 && segments("Edit", tabs.map(({ name }, value) => ({ name, value })), 0, (tab) => show(pads[tab])),
+      tabs.length > 1 && tabsBar.element,
       tools,
     ),
     keys,
