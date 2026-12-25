@@ -86,9 +86,18 @@ A chart is written once. A short list of blocks says how to play it:
 - **Drums:** `phrases.json` holds the phrases of each style. `time.ts` keeps time, `comping.ts` answers with a motif and leaves space, and `fills.ts` closes each part of the form. `drums.ts` keeps it playable for two hands and two feet.
 - **Solos:** `solo.ts` builds a drum solo from a few motifs, and `bass-solo.ts` plays a higher, more melodic line. In a trade the bass rests while the drummer solos.
 - **Taste:** a player is one point on a pad: plain to adventurous, and calm to driving. `taste.ts` turns that point into every other setting. A slider that you move yourself stays where you put it.
-- **Kits:** `kits.ts` maps the drum voices to recordings. To add a kit, add its files to `public/sounds` and one line there.
 
 The bass weights come from counts in FiloBass, 48 transcribed bass lines by Ron Carter and others (Riley and Dixon, 2023, https://zenodo.org/records/10069709, CC BY 4.0). The repository holds only those weights, not the transcriptions.
+
+### The sound
+
+`src/sound` plays what the band decides. `createEngine` has one method for each thing that can sound: `bass`, `drum` and `tone`.
+
+- **Packs:** each kit and each bass is one MP3 with many takes and loudness layers, and a list of where each take starts. A short pulse at the start of the file shows how far a decoder moved the audio, so each attack is on time in every browser. Only one kit and one bass are in memory.
+- **Takes:** `takes.ts` picks the take that is nearest in pitch and force. It never plays the same take twice in a row.
+- **Fingers:** `fingers.ts` turns bass notes into plucks: which string, which fret, and which notes are hammered, slid, muted or left to ring. A note can also ask for a `touch` of its own. `bassist.ts` then plays four strings, one note on each.
+- **Drummer:** `drummer.ts` lets cymbals build up, closes the open hi-hat, and stirs the brushes in time.
+- **Room:** `room.ts` computes the echo of one small club, with a place for each player.
 
 ## Accounts
 

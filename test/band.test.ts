@@ -3,8 +3,6 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { countIn, OPEN, perform, ringing, splice, type Carry, type Passage, type Style } from "../src/band/arrange.ts";
 import { GROOVES, grooveFor, kitFor } from "../src/band/grooves.ts";
-import { KITS } from "../src/band/kits.ts";
-import { drumFiles, soundFiles, voicesIn } from "../src/band/sampler.ts";
 import { CHARACTERS, CLASSIC, tastesOf } from "../src/band/taste.ts";
 import { after, opening, passAt, stage, type Pass, type Position } from "../src/music/arrangement.ts";
 import type { Block } from "../src/music/blocks.ts";
@@ -113,13 +111,6 @@ test("each song style has its own groove, and each groove its own kit until you 
   assert.equal(grooveFor(undefined).id, "swing");
   assert.equal(kitFor(groove("ballad"), "").id, "brushes");
   assert.equal(kitFor(groove("ballad"), "sizzle").id, "sizzle");
-});
-
-test("every voice of every kit has a recording", () => {
-  for (const kit of KITS) {
-    for (const voice of voicesIn(kit)) assert.ok(drumFiles(kit, voice).length, `${kit.name}: ${voice}`);
-    for (const file of soundFiles(kit, "acoustic")) assert.ok(existsSync(`public/sounds/${file}.mp3`), file);
-  }
 });
 
 test("the same seed plays the same chorus, and another seed does not", () => {

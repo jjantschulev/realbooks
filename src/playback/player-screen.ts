@@ -1,7 +1,7 @@
 import type { Groove } from "../band/grooves";
 import { kitFor } from "../band/grooves";
 import { KITS } from "../band/kits";
-import { BASSES, type BassSound } from "../band/sampler";
+import { BASSES, type BassSound } from "../band/basses";
 import { CLASSIC, DETAILS, followed, type Detail, type Part, type Touch } from "../band/taste";
 import { cluster, link, restore, row, segments, slider } from "../controls";
 import { h } from "../dom";

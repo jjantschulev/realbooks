@@ -10,6 +10,8 @@ import { CHARACTERS, tastesOf, type Touch } from "../src/band/taste.ts";
 import { passAt, stage } from "../src/music/arrangement.ts";
 import type { Chart } from "../src/music/chart.ts";
 import { playOrder } from "../src/music/timeline.ts";
+import { plays } from "../src/sound/drummer.ts";
+import { PACKS } from "../src/sound/packs.ts";
 import { changes, CYCLE, MINOR, RHYTHM, WALTZ } from "./tunes.ts";
 
 const character = (name: string) => CHARACTERS.find((each) => each.name === name)!.touches.drums;
@@ -90,7 +92,7 @@ for (const { id, name } of GROOVES) {
             assert.ok(now.filter(({ voice }) => HANDS.includes(voice)).length <= 2, `${kit.name}: ${now.map(({ voice }) => voice)}`);
             assert.ok(kit.hands === "brushes" || now.filter(({ voice }) => LEFT.includes(voice)).length < 2 || !now.some(({ voice }) => ["ride", "bell", "hat"].includes(voice)), `${kit.name}: one left hand`);
             assert.ok(!(now.some(({ voice }) => voice === "chick") && now.some(({ voice }) => voice === "hat" || voice === "open")), `${kit.name}: one hi-hat`);
-            assert.ok(kit.sounds[hit.voice], `${kit.name} has a sound for ${hit.voice}`);
+            assert.ok(plays(PACKS[kit.id], hit.voice), `${kit.name} has a sound for ${hit.voice}`);
           }
         }
       }
