@@ -13,7 +13,7 @@ import { BLUES, changes, CYCLE, MINOR, RHYTHM, WALTZ } from "./tunes.ts";
 type Heard = BassNote & { tone: Tone; arrives: boolean; beat: number; bar: number };
 type Setting = Partial<Touch> & { chart?: Chart; groove?: string; seed?: number; tempo?: number; choruses?: number };
 
-const REAL = { root: 0.73, repeats: 0.043, runs: 0.251, leaps: 0.304, notes: 1.08 };
+const REAL = { repeats: 0.043, runs: 0.251, leaps: 0.304, notes: 1.08 };
 const STEP = 2;
 const FOURTH = 5;
 const SEEDS = [1, 2, 3, 4];
@@ -54,7 +54,6 @@ test("a walking line moves the way real players move", () => {
   const leading = movesOf(lines).filter(({ to, by }) => to.arrives && [1, 11].includes(((by % 12) + 12) % 12));
   assert.ok(notes.every(({ midi }) => midi >= 28 && midi <= 60));
   within("notes on each beat", notes.length / (lines.length * 3 * 4 * ((12 + 16 * 3) / 4)), REAL.notes * 0.8, REAL.notes * 1.25);
-  within("root on a new chord", share(notes.filter(({ arrives }) => arrives), ({ tone }) => tone === "root"), REAL.root - 0.15, REAL.root + 0.15);
   within("repeated notes", share(walks, ({ by }) => by === 0), 0, REAL.repeats * 2);
   within("two steps in one direction", share(pairs, ([a, b]) => isStep(a) && isStep(b) && a > 0 === b > 0), REAL.runs * 0.6, REAL.runs * 1.5);
   within("wide leaps", share(walks, ({ by }) => Math.abs(by) >= FOURTH), REAL.leaps * 0.6, REAL.leaps * 1.4);

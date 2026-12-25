@@ -10,16 +10,12 @@ type Taste<P extends Part> = Record<(typeof PADS)[P][number], number> & Partial<
 export type Tastes = { [P in Part]: Taste<P> };
 
 const EVEN = 0.5;
+const grounded = (x: number) => x ** 2;
 export const tastesOf = ({ bass, drums }: Record<Part, Touch>): Tastes => ({
-  bass: { lean: EVEN, ...bass.held, outside: bass.x, busy: bass.y },
+  bass: { lean: EVEN, ...bass.held, outside: grounded(bass.x), busy: bass.y },
   drums: { lean: EVEN, ...drums.held, chatter: drums.x, drive: drums.y },
 });
-const padOf = (across: number, up: number) => (across === EVEN && up === EVEN ? [] : [across, up]);
-export function wishesOf({ bass, drums }: Tastes): (number | undefined)[] {
-  const [outside, busy] = padOf(bass.outside, bass.busy);
-  const [chatter, drive] = padOf(drums.chatter, drums.drive);
-  return [busy, bass.smooth, outside, undefined, chatter, drive, drums.offbeat, drums.variety, drums.kick];
-}
+export const wishesOf = ({ bass, drums }: Tastes): (number | undefined)[] => [bass.busy, bass.smooth, bass.outside, undefined, drums.chatter, drums.drive, drums.offbeat, drums.variety, drums.kick];
 
 const touch = (x: number, y: number): Touch => ({ x, y, held: {} });
 export const CHARACTERS: { name: string; touches: Record<Part, Touch> }[] = [

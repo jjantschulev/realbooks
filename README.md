@@ -83,6 +83,7 @@ One small neural network writes the bass and the drums together. It learned ever
 - **Scene:** `src/band/arrange.ts` turns one pass into cells: a bar with its chords, its section and how far the solos have built.
 - **Grooves:** `grooves.ts` lists every groove, from Swing to Rock, Soul, Shuffle, Country, Reggae and Disco. A chart whose `feel` is the name of a groove starts with it; other charts use the groove of their style.
 - **Taste:** eight controls that the network learned from the data, such as how busy the bass is or how much the drummer talks. The two strongest of each player make a pad. `taste.ts` holds the characters. A slider that you do not move stays with the network.
+- **Roots:** for every bar and every new chord, `compose.ts` rolls dice whether the bass lands on the root. The odds are the habit of real players in that style, and they come with the network. The centre of the bass pad copies the most rooted quarter of them, the left edge the most rooted few. The network learned how players prepare a root and how they play around it.
 
 `src/duo` holds the network and everything around it:
 

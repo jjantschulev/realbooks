@@ -8,10 +8,10 @@ Some of this data may not be used commercially, so the app must stay non-commerc
 |---|---|---|
 | [JazzSAMBA](https://doi.org/10.5281/zenodo.24626406), Phillip Long and contributors | jazz bass and drums from studio recordings | CC BY-NC-SA 4.0 |
 | [FiloBass](https://zenodo.org/records/10069709), Xavier Riley and Simon Dixon | jazz bass lines, checked by hand | CC BY 4.0 |
-| [Weimar Jazz Database](https://jazzomat.hfm-weimar.de/), Jazzomat Research Project | solos, chords and bass notes | ODbL 1.0 |
+| [Weimar Jazz Database](https://jazzomat.hfm-weimar.de/), Jazzomat Research Project | solos, chords and bass notes, first stage only | ODbL 1.0 |
 | [RWC Music Database](https://zenodo.org/records/17177919), Masataka Goto and others, with the [RWC 2.0 annotations](https://github.com/rwc-music/rwc-annotations-archive) | jazz, pop and Latin bands | CC BY-NC 4.0 |
 | [Groove MIDI Dataset](https://magenta.tensorflow.org/datasets/groove), Google Magenta | real drummers: patterns, touch and timing | CC BY 4.0 |
-| [Jazz Drums Solos](https://zenodo.org/records/22884327), Rodrigo Alvarado Castañeda and others | drum solos | CC BY 4.0 |
+| [Jazz Drums Solos](https://zenodo.org/records/22884327), Rodrigo Alvarado Castañeda and others | drummers, first stage only | CC BY 4.0 |
 | [Lakh MIDI Dataset](https://colinraffel.com/projects/lmd/), Colin Raffel | bass and drums together, in every style | CC BY 4.0 |
 | [Discover MIDI Dataset](https://huggingface.co/datasets/projectlosangeles/Discover-MIDI-Dataset), Project Los Angeles | bass and drums together, in every style | CC BY-NC-SA 4.0 |
 | [ADTOF](https://github.com/MZehren/ADTOF), Mickaël Zehren and others | hears the drums in the recordings below | CC BY-NC-SA 4.0 |
