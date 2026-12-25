@@ -25,7 +25,7 @@ export function latenessOf(take: Random, bpm: number): Lateness {
   return (voice, bar, random) => (drift(bar) + (LATE[voice] ?? 0) + (random() + random() - 1) * 4) / beat;
 }
 
-export const loudnessOf = ({ arc, by }: FeltCell, energy: number) => mix(0.74, 1.12, clamp(energy + 0.25 * (arc - 0.4))) * (by === "bass" ? 0.7 : 1);
+export const loudnessOf = ({ arc }: FeltCell, energy: number) => mix(0.74, 1.12, clamp(energy + 0.25 * (arc - 0.4)));
 
 export type Sticking = { levels: typeof JAZZ; loudness: (cell: FeltCell) => number; kick: number; lateness: (voice: Voice, bar: number, random: Random) => number; random: Random };
 

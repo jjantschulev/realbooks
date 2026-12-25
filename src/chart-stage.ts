@@ -14,7 +14,7 @@ import { chordPad } from "./editor/chord-pad";
 import { createEditor, type Editor } from "./editor/editor";
 import { formPad } from "./editor/form-pad";
 import { notePad } from "./editor/note-pad";
-import { barsOf, evenTimes, stage, type Staged } from "./music/arrangement";
+import { barsOf, stage, type Staged } from "./music/arrangement";
 import { isArrangement, MOST_OWN_BARS, ownBars, timesOf, type Block } from "./music/blocks";
 import { faultsInOwn, hasAlternates, hasNotes, lands, writtenPart, type Chart } from "./music/chart";
 import { NO_CHORD } from "./music/chord";
@@ -206,8 +206,8 @@ export const chartStage = (song: Song, file: SongFile, host: Host): MakeStage =>
   }
   function addChorus() {
     if (!spot) return;
-    const { at, block, bars } = spot.pass;
-    added[at.block] = (added[at.block] ?? 0) + evenTimes(block, bars.length);
+    const { block } = spot.pass.at;
+    added[block] = (added[block] ?? 0) + 1;
     restage();
     retune();
   }

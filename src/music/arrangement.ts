@@ -1,12 +1,11 @@
-import { namesIn, ownBars, soloistsOf, tailOf, timesOf, type Block, type Soloist } from "./blocks.ts";
+import { namesIn, ownBars, tailOf, timesOf, type Block } from "./blocks.ts";
 import { meters, type Bar, type Chart } from "./chart.ts";
 import { introLength, playOrder } from "./timeline.ts";
 
 export type Section = { name: string; from: number; bars: number };
 export type Walk = { bars: number[]; sections: Section[] };
-export type Turn = { by: Soloist; from: number; bars: number };
 export type Position = { block: number; time: number };
-export type Pass = Walk & { at: Position; block: Block; times: number; chorus?: number; turns: Turn[]; isLast: boolean; returns: boolean; pickup?: number };
+export type Pass = Walk & { at: Position; block: Block; times: number; chorus?: number; isLast: boolean; returns: boolean; pickup?: number };
 export type Staged = { chart: Chart; blocks: Block[]; offset: number; written: Written; own: (number[] | undefined)[] };
 type Written = { intro: Walk; form: Walk; out: Walk; coda: Walk; pickup?: number };
 
@@ -79,7 +78,7 @@ function cut({ bars, sections }: Walk, from: number, until: number): Walk {
   return { bars: bars.slice(from, until), sections: within(sections, from, until) };
 }
 
-const within = <T extends { from: number; bars: number }>(parts: T[], from: number, until: number): T[] =>
+const within = (parts: Section[], from: number, until: number): Section[] =>
   parts.flatMap((part) => {
     const [start, end] = [Math.max(part.from, from), Math.min(part.from + part.bars, until)];
     return end > start ? [{ ...part, from: start - from, bars: end - start }] : [];
@@ -106,19 +105,6 @@ function walkOf({ blocks, written, own }: Staged, index: number, isLast: boolean
   return parts.sections.length === names.length ? parts : chosen(written.form, names).bars.length ? chosen(written.form, names) : walk;
 }
 
-function turnsIn(block: Block, count: number, time: number): Turn[] {
-  const by = soloistsOf(block);
-  if (by.length === 1 || !block.every) return [{ by: by[(time - 1) % by.length], from: 0, bars: count }];
-  const turns = Math.ceil(count / block.every);
-  return Array.from({ length: turns }, (_, turn) => ({ by: by[((time - 1) * turns + turn) % by.length], from: turn * block.every!, bars: Math.min(block.every!, count - turn * block.every!) }));
-}
-
-export function evenTimes(block: Block, bars: number): number {
-  const players = soloistsOf(block).length;
-  const turns = block.every ? Math.ceil(bars / block.every) : 1;
-  return Array.from({ length: players }, (_, at) => at + 1).find((times) => (times * turns) % players === 0)!;
-}
-
 export function passAt(staged: Staged, at: Position): Pass {
   const block = staged.blocks[at.block];
   const times = timesOf(block);
@@ -128,10 +114,10 @@ export function passAt(staged: Staged, at: Position): Pass {
   const returns = staged.blocks.slice(0, at.block).some(({ play }) => play === "solo");
   const isForm = ({ play }: Block) => play === "head" || play === "solo";
   const chorus = isForm(block) ? staged.blocks.slice(0, at.block).filter(isForm).reduce((sum, each) => sum + (timesOf(each) || 1), at.time - 1) : undefined;
-  return { ...walk, at, block, times, chorus, isLast, returns, turns: turnsIn(block, walk.bars.length, at.time), pickup: block.play === "head" && walk.bars[0] === form.bars[0] ? pickup : undefined };
+  return { ...walk, at, block, times, chorus, isLast, returns, pickup: block.play === "head" && walk.bars[0] === form.bars[0] ? pickup : undefined };
 }
 
-export const cropped = (pass: Pass, bars: number): Pass => ({ ...pass, ...cut(pass, 0, bars), turns: within(pass.turns, 0, bars), isLast: true });
+export const cropped = (pass: Pass, bars: number): Pass => ({ ...pass, ...cut(pass, 0, bars), isLast: true });
 
 const sounds = (staged: Staged, block: number) => staged.blocks[block].play === "ending" || walkOf(staged, block, true).bars.length > 0;
 

@@ -254,7 +254,7 @@ section .list { margin-top: 0; }
 .block.past { opacity: 0.45; }
 .block.next { box-shadow: inset 0 0 0 2px var(--accent); }
 .block.next .pick, .block.now .pick, .toolbar .block.now small { color: var(--accent); }
-.block.now { flex: 3 0 min(180px, 100%); container-type: inline-size; height: 36px; background: color-mix(in srgb, var(--accent) 13%, var(--card)); }
+.block.now { flex: 3 0 min(180px, 100%); height: 36px; background: color-mix(in srgb, var(--accent) 13%, var(--card)); }
 .block.now .pick { display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; gap: 4px; line-height: 1; }
 .block .more { flex: none; width: 40px; height: 42px; display: grid; place-items: center; color: #fff; }
 .block .more svg { width: 24px; height: 24px; padding: 5px; box-sizing: border-box; border-radius: 50%; background: var(--accent); stroke-width: 3; }
@@ -262,8 +262,6 @@ section .list { margin-top: 0; }
 .progress i { min-width: 0; height: 13px; overflow: hidden; border-radius: 3.5px; font-style: normal; font-size: 9.5px; font-weight: 700; line-height: 13px; text-align: center; color: var(--accent); background: linear-gradient(to right, color-mix(in srgb, var(--accent) 38%, var(--card)) var(--done), color-mix(in srgb, var(--accent) 18%, var(--card)) var(--done)); }
 .progress .done { opacity: 0.6; }
 .progress .current { color: var(--text); }
-.progress .drums, .progress .bass { filter: saturate(0.25); }
-@container (max-width: 360px) { .progress.turns i { font-size: 0; } }
 
 .menu.up { top: auto; bottom: calc(100% + 6px); transform-origin: bottom right; overflow: visible; }
 .menu.left { right: auto; left: max(10px, env(safe-area-inset-left)); transform-origin: bottom left; }

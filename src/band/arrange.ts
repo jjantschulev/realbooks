@@ -1,4 +1,4 @@
-import type { Pass, Turn } from "../music/arrangement.ts";
+import type { Pass } from "../music/arrangement.ts";
 import { meters, type Chart } from "../music/chart.ts";
 import { TICKS } from "../music/duration.ts";
 import { chorusOf, type Chorus, type Harmony } from "./form.ts";
@@ -27,18 +27,13 @@ function arcOf({ block, at: { time }, times, returns }: Pass): number {
   return times === 1 ? 0.55 : mix(0.25, 1, (time - 1) / (times - 1));
 }
 
-const TURN_ARC: Record<Turn["by"], (arc: number) => number> = { you: (arc) => arc, bass: () => 0, drums: () => 0.8 };
-
 function outlookOf(chart: Chart, pass: Pass, { groove }: Style, swing: number): Outlook {
   const { cells, bars } = chorusOf(chart, pass.bars, groove);
   const arc = arcOf(pass);
   const melody = pass.block.play === "solo" ? [] : melodyPart(chart, bars, swing);
   return {
     pass,
-    cells: cells.map((cell) => {
-      const { by } = pass.turns.findLast(({ from }) => from <= cell.position)!;
-      return { ...cell, by, arc: TURN_ARC[by](arc) };
-    }),
+    cells: cells.map((cell) => ({ ...cell, arc })),
     melody: melody.length ? melody : undefined,
   };
 }

@@ -1,30 +1,20 @@
 import type { Spot } from "../band/player";
 import { h, icon } from "../dom";
 import type { Position } from "../music/arrangement";
-import { soloistsOf, timesOf, type Block } from "../music/blocks";
-import { nameOf, PLAYERS } from "./names";
+import { timesOf, type Block } from "../music/blocks";
+import { nameOf } from "./names";
 
 type Options = { pick: (block: number) => void; more: () => void };
 
-const isTraded = ({ turns }: Spot["pass"]) => turns.length > 1;
-const turnAt = ({ pass, index }: Spot) => pass.turns.findLast(({ from }) => from <= Math.min(index, pass.bars.length - 1)) ?? pass.turns[0];
-
-function titleOf(spot: Spot): [string, string] {
-  const { block, at, times } = spot.pass;
-  const turn = turnAt(spot);
-  if (soloistsOf(block).length > 1 && turn) {
-    const left = Math.max(1, turn.from + turn.bars - spot.index);
-    return [PLAYERS[turn.by], `${left} ${left === 1 ? "bar" : "bars"}`];
-  }
-  const name = block.play === "solo" ? nameOf(block).replace("Solos", "Solo") : nameOf(block);
+function titleOf({ pass: { block, at, times } }: Spot): [string, string] {
+  const name = block.play === "solo" ? "Solo" : nameOf(block);
   return [name, times === 1 ? "" : times ? `${at.time} of ${times}` : String(at.time)];
 }
 
 function progressOf({ pass, index }: Spot) {
-  const parts = isTraded(pass) ? pass.turns.map(({ by, ...part }) => ({ ...part, name: PLAYERS[by], by })) : pass.sections.map((part) => ({ ...part, by: "you" as const }));
-  return h("div", { className: isTraded(pass) ? "progress turns" : "progress" }, ...parts.map(({ name, from, bars, by }) => {
+  return h("div", { className: "progress" }, ...pass.sections.map(({ name, from, bars }) => {
     const done = Math.min(1, Math.max(0, (index + 1 - from) / bars));
-    const element = h("i", { className: [by, index >= from && index < from + bars ? "current" : done === 1 ? "done" : ""].join(" ") }, name);
+    const element = h("i", { className: index >= from && index < from + bars ? "current" : done === 1 ? "done" : "" }, name);
     element.style.setProperty("flex", String(bars));
     element.style.setProperty("--done", `${done * 100}%`);
     return element;

@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
-import { after, barsOf, cropped, evenTimes, moved, opening, passAt, stage, type Pass, type Position, type Staged } from "../src/music/arrangement.ts";
+import { after, barsOf, cropped, moved, opening, passAt, stage, type Pass, type Position, type Staged } from "../src/music/arrangement.ts";
 import { isArrangement, ownBars, type Block } from "../src/music/blocks.ts";
 import { faultsInOwn, meters, faultsIn, writtenPart, type Bar, type Chart } from "../src/music/chart.ts";
 import { READY, readyMade } from "../src/music/readymade.ts";
-import { loop, performance, recommended, trades, trading } from "../src/music/recommend.ts";
+import { loop, performance, recommended } from "../src/music/recommend.ts";
 import { transposeChart } from "../src/music/transpose.ts";
 import { changes, CYCLE, RHYTHM, WALTZ } from "./tunes.ts";
 
@@ -27,14 +27,13 @@ const namesOf = ({ sections }: Pass) => sections.map(({ name }) => name);
 
 test("every chart plays through every ready structure, with sections that cover its bars", () => {
   for (const chart of every) {
-    for (const blocks of [recommended(chart, "swing"), recommended(chart, "pop-rock"), trading(chart), loop()]) {
+    for (const blocks of [recommended(chart, "swing"), recommended(chart, "pop-rock"), loop()]) {
       assert.ok(isArrangement(blocks), chart.song);
       const staged = stage(chart, blocks);
-      for (const { bars, sections, turns, block } of passes(staged, 24)) {
+      for (const { bars, sections, block } of passes(staged, 24)) {
         assert.ok(bars.length || block.play === "ending", `${chart.song}: ${block.play} is empty`);
         assert.ok(bars.every((bar) => staged.chart.bars[bar]), chart.song);
         assert.equal(sections.reduce((sum, each) => sum + each.bars, 0), bars.length, chart.song);
-        assert.equal(turns.reduce((sum, each) => sum + each.bars, 0), bars.length, chart.song);
         assert.equal(new Set(sections.map(({ name }) => name)).size, sections.length, `${chart.song}: ${sections.map(({ name }) => name)}`);
       }
     }
@@ -63,21 +62,9 @@ test("the coda belongs to the ending, and only the last head goes to it", () => 
   assert.equal(all[1].bars.at(-1), 5);
 });
 
-test("a trade gives everyone the same number of turns", () => {
-  for (const bars of [8, 12, 13, 16, 20, 32, 36]) for (const by of [["you", "drums"], ["you", "bass", "drums"]] as Block["by"][]) for (const size of [undefined, 2, 4, 8]) {
-    const block: Block = { play: "solo", by, every: size };
-    const chart = labelled({}, bars);
-    const turns = passes(stage(chart, [{ ...block, times: evenTimes(block, bars) }])).flatMap((pass) => pass.turns);
-    const counts = by!.map((player) => turns.filter((turn) => turn.by === player).length);
-    assert.equal(new Set(counts).size, 1, `${bars} bars, ${size}: ${counts}`);
-    turns.forEach((turn, at) => assert.equal(turn.by, by![at % by!.length]));
-  }
-  assert.deepEqual(trades(labelled({}, 12)), { play: "solo", by: ["you", "drums"], every: 4, times: 2 });
-});
-
-test("a pass can stop early and keeps its sections and turns", () => {
-  const pass = cropped(passAt(stage(AABA, [{ play: "solo", by: ["you", "drums"], every: 4 }]), { block: 0, time: 1 }), 10);
-  assert.deepEqual([pass.bars.length, namesOf(pass), pass.turns.map(({ bars }) => bars)], [10, ["A1", "A2"], [4, 4, 2]]);
+test("a pass can stop early and keeps its sections", () => {
+  const pass = cropped(passAt(stage(AABA, [{ play: "solo" }]), { block: 0, time: 1 }), 10);
+  assert.deepEqual([pass.bars.length, pass.sections], [10, [{ name: "A1", from: 0, bars: 8 }, { name: "A2", from: 8, bars: 2 }]]);
 });
 
 test("the place in the song follows its block when the list changes", () => {
@@ -118,9 +105,9 @@ test("own bars change key with the song, and start from the bars they replace", 
 });
 
 test("a saved structure is checked before it is used", () => {
-  for (const bad of [[], [{ play: "dance" }], [{ play: "solo", times: -1 }], [{ play: "solo", by: [] }], [{ play: "head", over: { last: 0 } }], [{ play: "head", more: 1 }], "head", [{ play: "head", over: [] }]]) assert.ok(!isArrangement(bad), JSON.stringify(bad));
+  for (const bad of [[], [{ play: "dance" }], [{ play: "solo", times: -1 }], [{ play: "solo", by: ["drums"] }], [{ play: "head", over: { last: 0 } }], [{ play: "head", more: 1 }], "head", [{ play: "head", over: [] }]]) assert.ok(!isArrangement(bad), JSON.stringify(bad));
   assert.ok(faultsIn({ ...CYCLE, arrangement: [{ play: "dance" }] as unknown as Block[] }).length);
-  assert.deepEqual(faultsIn({ ...CYCLE, arrangement: trading(CYCLE) }), []);
+  assert.deepEqual(faultsIn({ ...CYCLE, arrangement: performance(CYCLE) }), []);
 });
 
 test("an unfinished song plays to the end of its last written line", () => {

@@ -1,9 +1,8 @@
 import { swingAt } from "./clock.ts";
-import type { Soloist } from "../music/blocks.ts";
 import type { Cell } from "./form.ts";
 import { KITS, type Kit } from "./kits.ts";
 
-export type FeltCell = Cell & { arc: number; by: Soloist };
+export type FeltCell = Cell & { arc: number };
 export type Landing = "crash" | "ride";
 export type Groove = { id: string; name: string; kit: string; slots: 3 | 4; swings?: boolean; sweeps?: boolean; compound?: boolean; pulse: (bpm: number) => number; styles: string[]; hits: string; landing: Landing };
 

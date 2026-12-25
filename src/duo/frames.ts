@@ -1,6 +1,6 @@
 import type { Outlook } from "../band/arrange.ts";
 import type { Cell, Harmony as Chord } from "../band/form.ts";
-import type { Soloist } from "../music/blocks.ts";
+import type { Block } from "../music/blocks.ts";
 import { tokensOf, type Timing } from "./grid.ts";
 import { heardAs, SILENT, type Harmony } from "./harmony.ts";
 import { NO_CHORD, type Beat } from "./net.ts";
@@ -8,8 +8,7 @@ import { NO_CHORD, type Beat } from "./net.ts";
 export type Place = Omit<Beat["marks"], "root" | "quality" | "nroot" | "nquality" | "dist">;
 export type Spot = { harmony: Harmony; place: Place; melody: number[]; slots: 3 | 4 };
 
-const [HEAD, SOLO, BASS, DRUMS, INTRO, OUTRO] = [1, 2, 3, 4, 5, 6];
-const SOLOISTS: Record<Soloist, number> = { you: SOLO, bass: BASS, drums: DRUMS };
+const PARTS: Record<Block["play"], number> = { head: 1, solo: 2, intro: 5, ending: 6 };
 const [LONGEST_BAR, LAST_CHORUS, LAST_BARS, FURTHEST] = [8, 4, 8, 8];
 const UNKNOWN = { place: 18, count: 12, chorus: 5, tail: 9, melody: 51 };
 const ONE_PIECE = 16;
@@ -56,7 +55,7 @@ export function spotsOf({ pass, cells, melody }: Outlook, timing: Timing, barsAf
             sec: placed(isKnown ? at : undefined), left: placed(isKnown ? inSection!.length - 1 - at! : undefined),
             since: counted(isForm ? index : undefined), rest: counted(isForm ? bars.length - 1 - index : undefined),
             chorus: pass.chorus === undefined ? UNKNOWN.chorus : Math.min(LAST_CHORUS, pass.chorus),
-            who: play === "intro" ? INTRO : play === "ending" ? OUTRO : play === "head" ? HEAD : SOLOISTS[cell.by],
+            who: PARTS[play],
             tail: barsAfter === undefined ? UNKNOWN.tail : Math.min(LAST_BARS, barsAfter + bars.length - 1 - index),
           },
         };
