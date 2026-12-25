@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { countIn, OPEN, perform } from "../src/band/arrange.ts";
+import { countIn } from "../src/band/arrange.ts";
 import { GROOVES, kitFor } from "../src/band/grooves.ts";
 import { KITS } from "../src/band/kits.ts";
 import { tastesOf, CLASSIC } from "../src/band/taste.ts";
@@ -19,6 +19,7 @@ import { MAJOR_KEYS } from "../src/music/key.ts";
 import { annotate } from "../src/sheet/annotate.ts";
 import { engrave, narrowest, read, readChords, readDraft, readSketch } from "../src/sheet/engrave.ts";
 import { overlaps } from "./overlaps.ts";
+import { played, styleOf } from "./performing.ts";
 import { TUNES } from "./tunes.ts";
 
 const DETAILS = { title: "Blue Rain", composer: "Somebody", key: "Eb", time: "4/4", feel: "Swing", tempo: 140 };
@@ -265,13 +266,10 @@ const LENGTHS = ["w", "h.", "h", "q.", "q", "8.", "8", "16", "ht", "qt", "8t", "
 const PITCHES = ["G3", "C4", "Eb4", "F#4", "G4", "Bb4", "C5", "D5", "F5", "Ab5", "C6"];
 
 function play(chart: Chart, seed: number) {
-  const groove = GROOVES[seed % GROOVES.length];
-  const style = { groove, kit: kitFor(groove, KITS[0].id), tempo: chart.tempo, tastes: tastesOf(CLASSIC) };
-  const staged = stage(chart, [{ play: "head", times: 2 }, { play: "ending" }]);
-  const passOf = (time: number) => passAt(staged, { block: 0, time });
-  countIn(chart, style, passOf(1));
-  return perform(chart, style, seed, { pass: passOf(1 + (seed % 2)), next: seed % 2 ? undefined : passOf(2), carry: OPEN }).passage;
+  const { id } = GROOVES[seed % GROOVES.length];
+  return played({ chart, style: styleOf(id, { tempo: chart.tempo }), seed, blocks: [{ play: "head", times: 2 }], most: 1 })[0]?.passage;
 }
+
 function edited(chart: Chart, random: () => number): Chart {
   const pick = <T>(options: readonly T[]) => options[Math.floor(random() * options.length)];
   const below = (count: number) => Math.floor(random() * count);

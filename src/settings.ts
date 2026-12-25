@@ -1,5 +1,5 @@
 import { KITS } from "./band/kits";
-import { CLASSIC, type Touch } from "./band/taste";
+import { CLASSIC, DETAILS, type Part, type Touch } from "./band/taste";
 import type { Block } from "./music/blocks";
 import { savedFolder, savedGroup } from "./saved";
 import { flag, group, isRecord, level, oneOf, when, type Schema } from "./schema";
@@ -17,9 +17,11 @@ export const layers = savedGroup("layers", { melody: flag(true), functions: flag
 export type Layers = ReturnType<typeof layers.get>;
 
 const isLevel = (value: unknown): value is number => typeof value === "number" && value >= 0 && value <= 1;
-const touch = ({ x, y }: Touch): Schema<Touch> => (value) => {
+const touch = (part: Part): Schema<Touch> => (value) => {
+  const { x, y } = CLASSIC[part];
   const { held, ...spot } = isRecord(value) ? value : {};
-  return { ...group({ x: level(x), y: level(y) })(spot), held: Object.fromEntries(Object.entries(isRecord(held) ? held : {}).filter(([, each]) => isLevel(each))) };
+  const known = isRecord(held) ? DETAILS[part].flatMap((detail) => (isLevel(held[detail]) ? [[detail, held[detail]]] : [])) : [];
+  return { ...group({ x: level(x), y: level(y) })(spot), held: Object.fromEntries(known) };
 };
 
 export const bandSettings = savedGroup("band", {
@@ -28,8 +30,8 @@ export const bandSettings = savedGroup("band", {
   drumsOn: flag(true),
   bass: level(0.8),
   drums: level(0.8),
-  bassTouch: touch(CLASSIC.bass),
-  drumsTouch: touch(CLASSIC.drums),
+  bassTouch: touch("bass"),
+  drumsTouch: touch("drums"),
   swing: when((value): value is number | undefined => isLevel(value), undefined),
   kit: oneOf(["", ...KITS.map(({ id }) => id)], ""),
 });

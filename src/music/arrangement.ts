@@ -6,7 +6,7 @@ export type Section = { name: string; from: number; bars: number };
 export type Walk = { bars: number[]; sections: Section[] };
 export type Turn = { by: Soloist; from: number; bars: number };
 export type Position = { block: number; time: number };
-export type Pass = Walk & { at: Position; block: Block; times: number; turns: Turn[]; isLast: boolean; returns: boolean; pickup?: number };
+export type Pass = Walk & { at: Position; block: Block; times: number; chorus?: number; turns: Turn[]; isLast: boolean; returns: boolean; pickup?: number };
 export type Staged = { chart: Chart; blocks: Block[]; offset: number; written: Written; own: (number[] | undefined)[] };
 type Written = { intro: Walk; form: Walk; out: Walk; coda: Walk; pickup?: number };
 
@@ -126,7 +126,9 @@ export function passAt(staged: Staged, at: Position): Pass {
   const walk = walkOf(staged, at.block, isLast);
   const { form, pickup } = staged.written;
   const returns = staged.blocks.slice(0, at.block).some(({ play }) => play === "solo");
-  return { ...walk, at, block, times, isLast, returns, turns: turnsIn(block, walk.bars.length, at.time), pickup: block.play === "head" && walk.bars[0] === form.bars[0] ? pickup : undefined };
+  const isForm = ({ play }: Block) => play === "head" || play === "solo";
+  const chorus = isForm(block) ? staged.blocks.slice(0, at.block).filter(isForm).reduce((sum, each) => sum + (timesOf(each) || 1), at.time - 1) : undefined;
+  return { ...walk, at, block, times, chorus, isLast, returns, turns: turnsIn(block, walk.bars.length, at.time), pickup: block.play === "head" && walk.bars[0] === form.bars[0] ? pickup : undefined };
 }
 
 export const cropped = (pass: Pass, bars: number): Pass => ({ ...pass, ...cut(pass, 0, bars), turns: within(pass.turns, 0, bars), isLast: true });
@@ -139,6 +141,17 @@ export function after(staged: Staged, { block, time }: Position): Position | und
   const next = staged.blocks.findIndex((_, index) => index > block && sounds(staged, index));
   return next < 0 ? undefined : { block: next, time: 1 };
 }
+
+export function passesFrom(staged: Staged, at: Position | undefined, bars: number): Pass[] {
+  const passes: Pass[] = [];
+  for (let left = bars; at && left > 0; at = after(staged, at)) {
+    const pass = passAt(staged, at);
+    passes.push(pass);
+    left -= pass.bars.length;
+  }
+  return passes;
+}
+
 export const opening = (staged: Staged) => after(staged, { block: -1, time: 1 });
 
 const isEditedInPlace = (before: string[], now: string[]) => before.length === now.length && [...before].sort().join() !== [...now].sort().join();

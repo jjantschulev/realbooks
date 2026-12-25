@@ -8,6 +8,8 @@ import type { Song } from "./catalog";
 import { chartName, removeSong, removeVariation, saveLyrics, saveVariation, styleNamed } from "./charts";
 import { h, icon } from "./dom";
 import { saveSong } from "./drafts";
+import { BAND_SCRIPT } from "./duo/composer";
+import { BAND_FILES } from "./duo/files";
 import { chordPad } from "./editor/chord-pad";
 import { createEditor, type Editor } from "./editor/editor";
 import { formPad } from "./editor/form-pad";
@@ -56,7 +58,7 @@ const styleOf = ({ created, style }: Song, feel?: string) => (created ? styleNam
 const grooveOf = (song: Song, feel?: string) => GROOVES.find(({ id }) => id === practiceOf(song.slug).groove) ?? grooveFor(styleOf(song, feel).id, feel);
 const kitOf = (song: Song, feel?: string) => kitFor(grooveOf(song, feel), bandSettings.get().kit);
 
-export { SOUNDS };
+export { BAND_FILES, BAND_SCRIPT, SOUNDS };
 export const soundsOf = (song: Song) => soundPaths(kitOf(song), bandSettings.get().sound);
 
 function scansOf(song: Song, { source }: Chart) {

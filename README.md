@@ -79,15 +79,23 @@ A chart is written once. A short list of blocks says how to play it:
 
 ## The band
 
-`arrange.ts` plays one pass at a time. The bass and the drums read the same form, so they agree on phrases, fills and the way back to the top. The head is calm, the solos build, and a fill leads into each new block.
+One small neural network writes the bass and the drums together. It learned everything from recordings and MIDI files: there are no chance tables, no planner and no style rules in the code. At each step it first chooses the drum hit, then the bass note. Each player hears everything that both have played before. The network runs in the browser, in a worker, and works offline.
 
+- **Scene:** `src/band/arrange.ts` turns one pass into cells: a bar with its chords, its section and who solos.
 - **Grooves:** `grooves.ts` lists every groove, from Swing to Rock, Soul, Shuffle, Country, Reggae and Disco. A chart whose `feel` is the name of a groove starts with it; other charts use the groove of their style.
-- **Bass:** `figures.ts` holds the rhythms of each style. `ear.ts` says how good a note sounds in its place and after the note before. `line.ts` then draws a whole line from those weights. It works with real pitches, not note names, so a leading note always resolves in its own octave.
-- **Drums:** `phrases.json` holds the phrases of each style. `time.ts` keeps time, `comping.ts` answers with a motif and leaves space, and `fills.ts` closes each part of the form. `drums.ts` keeps it playable for two hands and two feet.
-- **Solos:** `solo.ts` builds a drum solo from a few motifs, and `bass-solo.ts` plays a higher, more melodic line. In a trade the bass rests while the drummer solos.
-- **Taste:** a player is one point on a pad: plain to adventurous, and calm to driving. `taste.ts` turns that point into every other setting. A slider that you move yourself stays where you put it.
+- **Taste:** eight controls that the network learned from the data, such as how busy the bass is or how much the drummer talks. The two strongest of each player make a pad. `taste.ts` holds the characters. A slider that you do not move stays with the network.
 
-The bass weights come from counts in FiloBass, 48 transcribed bass lines by Ron Carter and others (Riley and Dixon, 2023, https://zenodo.org/records/10069709, CC BY 4.0). The repository holds only those weights, not the transcriptions.
+`src/duo` holds the network and everything around it:
+
+- **Frames:** `frames.ts` says what the players can see at each beat: this chord and the next, the melody, the place in the bar, the section, the bars that are left, the chorus and the soloist.
+- **Duet:** `duet.ts` draws one step after the other from `net.ts`, with the odds that the network gives. Bass solos and drum solos come from the same network. While the drums solo, the bass rests.
+- **Limits:** `playable.ts` keeps the drums inside two hands and two feet, and the network has only the notes of a bass. One rule of taste is left: outside a bass solo, a half step never jumps an octave, because the network did that more often than real players do.
+- **Touch:** `touch.ts` is a second, tiny network. It says how hard and how early or late each drum hit is. `render.ts` turns steps into notes.
+- **Stream:** `compose.ts` gives one phrase at a time. A change of settings keeps what is playing and writes the rest again.
+
+`test/bass.test.ts` and `test/drums.test.ts` compare the band with real players: how often a leading note resolves, how often a note repeats, how long the line runs, and where the fills are.
+
+The file in `public/band` is the network. It is made outside this repository, from the data in `public/band/CREDITS.md`. The repository holds only what was learned, not the recordings or the transcriptions. Some of that data is for non-commercial use only, so the network is too.
 
 ### The sound
 

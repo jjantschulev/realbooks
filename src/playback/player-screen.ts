@@ -2,7 +2,7 @@ import type { Groove } from "../band/grooves";
 import { kitFor } from "../band/grooves";
 import { KITS } from "../band/kits";
 import { BASSES, type BassSound } from "../band/basses";
-import { CLASSIC, DETAILS, followed, type Detail, type Part, type Touch } from "../band/taste";
+import { CLASSIC, DETAILS, type Detail, type Part, type Touch } from "../band/taste";
 import { cluster, link, restore, row, segments, slider } from "../controls";
 import { h } from "../dom";
 import { pad, type PadCorners } from "../pad";
@@ -16,17 +16,18 @@ export const NAMES: Record<Part, string> = { bass: "Bass", drums: "Drums" };
 export const TOUCHES = { bass: "bassTouch", drums: "drumsTouch" } as const;
 export const SWITCHES = { bass: "bassOn", drums: "drumsOn" } as const;
 
-const CORNERS: Record<Part, PadCorners> = { bass: ["Solid", "Adventurous", "Anchor", "Lyrical"], drums: ["Driving", "Explosive", "Gentle", "Colourful"] };
+const CORNERS: Record<Part, PadCorners> = { bass: ["Walking", "Restless", "Anchor", "Searching"], drums: ["Driving", "Explosive", "Gentle", "Chatty"] };
 const ACROSS: Record<Part, { label: string; words: string[] }> = {
-  bass: { label: "Bass ideas", words: ["Mostly roots", "Balanced", "Melodic"] },
-  drums: { label: "Drum ideas", words: ["Steady time", "Some answers", "Interactive"] },
+  bass: { label: "Bass notes", words: ["Inside", "Balanced", "Outside"] },
+  drums: { label: "Drum talk", words: ["Steady time", "Some answers", "Conversation"] },
 };
 const UP: Record<Part, { label: string; words: string[] }> = {
   bass: { label: "Bass energy", words: ["Calm", "Medium", "Driving"] },
   drums: { label: "Drum energy", words: ["Calm", "Medium", "Driving"] },
 };
-const LABELS: Record<Detail, string> = { pedal: "Pedal Notes", chromatic: "Chromatic", leaps: "Leaps", register: "Register", fills: "Fills", comping: "Comping", kick: "Kick", ride: "Ride", lean: "Timing" };
+const LABELS: Record<Detail, string> = { smooth: "Smooth", offbeat: "Off-Beat", variety: "Variety", kick: "Kick", lean: "Timing" };
 const SWING = 0.8;
+const EVEN = 0.5;
 
 export const touchOf = (part: Part) => bandSettings.get()[TOUCHES[part]];
 export const setBand = (change: Partial<ReturnType<typeof bandSettings.get>>) => bandSettings.update((state) => ({ ...state, ...change }));
@@ -74,7 +75,7 @@ function sliderRow(label: string, name: string, read: () => { value: number; hel
 const fineTuneScreen = (part: Part, groove: Now): MakeScreen => () => {
   const rows = DETAILS[part].map((detail) =>
     sliderRow(LABELS[detail], `${NAMES[part]} ${LABELS[detail]}`,
-      () => ({ value: (followed(part, touchOf(part)) as Record<Detail, number>)[detail], held: detail in touchOf(part).held }),
+      () => ({ value: touchOf(part).held[detail] ?? EVEN, held: detail in touchOf(part).held }),
       (value) => {
         const { [detail]: _, ...others } = touchOf(part).held;
         setTouch(part, { held: value === undefined ? others : { ...others, [detail]: value } });
@@ -99,7 +100,7 @@ export const playerScreen = (part: Part, groove: Now): MakeScreen => (stack) => 
   const { label, options, read, choose } = soundOf(part, groove);
   const sound = segments(label, options, choose);
   const volume = slider({ label: `${name} volume`, change: (value) => setBand({ [part]: value }) });
-  const field = pad({ label: `${name} character`, corners: CORNERS[part], across: ACROSS[part], up: UP[part], home: CLASSIC[part], change: (spot) => setTouch(part, spot) });
+  const field = pad({ label: `${name} character`, corners: CORNERS[part], across: ACROSS[part], up: UP[part], home: CLASSIC[part], change: ({ x, y }) => setTouch(part, { x, y }) });
   const fine = link("Fine-Tune", () => stack.push(fineTuneScreen(part, groove)));
   const reset = h("button", { className: "text restore", ariaLabel: `Original ${name}`, textContent: "Reset", onclick: () => setBand({ [TOUCHES[part]]: CLASSIC[part], ...(part === "drums" && { swing: undefined }) }) });
   return {
