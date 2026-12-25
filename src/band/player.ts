@@ -1,7 +1,9 @@
 import { after, cropped, moved, opening, passAt, type Pass, type Position, type Staged } from "../music/arrangement.ts";
 import { TICKS } from "../music/duration.ts";
+import { createEngine, type Engine } from "../sound/engine.ts";
+import { fingers, type Pluck } from "../sound/fingers.ts";
 import { countIn, OPEN, perform, ringing, splice, type Carry, type Passage, type Style } from "./arrange.ts";
-import { createSampler, soundFiles, type BassSound, type Sampler } from "./sampler.ts";
+import type { BassSound } from "./basses.ts";
 import { PARTS, type Part } from "./taste.ts";
 
 export type Session = Style & { staged: Staged; bass: BassSound; volumes: Record<Part, number>; melody?: boolean };
@@ -10,21 +12,21 @@ export type Spot = { pass: Pass; index: number };
 export type PlayerEvents = { state: (state: PlayerState) => void; spot: (spot: Spot | undefined) => void; cued: (cue: Position | undefined) => void };
 export type Start = { block?: number; bar?: number };
 
-type Output = { context: AudioContext; sampler: Sampler };
+type Output = { context: AudioContext; engine: Engine };
 let shared: Output | undefined;
 
 function openOutput(): Output {
   const { audioSession } = navigator as Navigator & { audioSession?: { type: string } };
   if (audioSession) audioSession.type = "playback";
   const context = new AudioContext({ latencyHint: "playback" });
-  return { context, sampler: createSampler(context) };
+  return { context, engine: createEngine(context) };
 }
 
 const STAGGER = 0.012;
 export function sound(midis: number[]) {
-  const { context, sampler } = (shared ??= openOutput());
+  const { context, engine } = (shared ??= openOutput());
   void context.resume();
-  midis.forEach((midi, at) => sampler.tone({ midi, gain: midis.length > 1 ? 0.55 : 1 }, context.currentTime + at * STAGGER, 0.9));
+  midis.forEach((midi, at) => engine.tone({ midi, gain: midis.length > 1 ? 0.55 : 1 }, context.currentTime + at * STAGGER, 0.9));
 }
 
 const AHEAD = 0.45;
@@ -53,11 +55,16 @@ export function createPlayer({ state, spot, cued }: PlayerEvents) {
   let frame = 0;
   let run = 0;
   let marks: { spot: Spot; time: number }[] = [];
+  const fingered = new WeakMap<Passage, Pluck[]>();
 
   const perTick = () => 60 / session.tempo / TICKS;
   const timeOf = ({ startTick, startTime }: Take, tick: number) => startTime + (tick - startTick) * perTick();
   const tickAt = ({ startTick, startTime }: Take, time: number) => startTick + (time - startTime) / perTick();
-  const load = () => output.sampler.load(soundFiles(session.kit, session.bass));
+  const load = () => output.engine.load(session.kit, session.bass);
+  const plucksOf = (passage: Passage) => {
+    if (!fingered.has(passage)) fingered.set(passage, fingers(passage.bass, session.tempo));
+    return fingered.get(passage)!;
+  };
   const passOf = (at: Position | undefined) => at && passAt(session.staged, at);
 
   const isAt = (a: Position | undefined, b: Position | undefined) => a !== undefined && a.block === b?.block && a.time === b.time;
@@ -112,9 +119,9 @@ export function createPlayer({ state, spot, cued }: PlayerEvents) {
       const until = tickAt(take, horizon);
       const due = <T extends { at: number }>(notes: T[]) => notes.filter(({ at }) => at >= heard && at < until);
       const placed = (part: Part, at: number) => timeOf(take!, at) - (session.tastes[part].lean - 0.5) * LEAN;
-      for (const note of due(passage.bass)) output.sampler.bass(note, session.bass, placed("bass", note.at), note.ticks * perTick());
-      for (const hit of due(passage.drums)) output.sampler.drum(hit, session.kit, placed("drums", hit.at));
-      if (session.melody) for (const note of due(passage.melody)) output.sampler.tone({ midi: note.midi, gain: 1 }, timeOf(take, note.at), note.ticks * perTick());
+      for (const pluck of due(plucksOf(passage))) output.engine.bass(pluck, placed("bass", pluck.at), perTick());
+      for (const hit of due(passage.drums)) output.engine.drum(hit, placed("drums", hit.at), perTick());
+      if (session.melody) for (const note of due(passage.melody)) output.engine.tone({ midi: note.midi, gain: 1 }, timeOf(take, note.at), note.ticks * perTick());
       if (pass) for (const each of due(passage.bars)) marks.push({ spot: { pass, index: passage.bars.indexOf(each) }, time: timeOf(take, each.at) });
       take.heard = Math.max(heard, until);
       if (until <= passage.ticks) return;
@@ -148,7 +155,7 @@ export function createPlayer({ state, spot, cued }: PlayerEvents) {
     latest = undefined;
     marks = [];
     setCue(undefined);
-    output?.sampler.silence();
+    output?.engine.silence();
     state("stopped");
     spot(undefined);
   }
@@ -180,7 +187,7 @@ export function createPlayer({ state, spot, cued }: PlayerEvents) {
     follow();
   }
 
-  const applyVolumes = () => PARTS.forEach((part) => output.sampler.volume(part, session.volumes[part]));
+  const applyVolumes = () => PARTS.forEach((part) => output.engine.volume(part, session.volumes[part]));
 
   async function change(next: Session) {
     if (!take) return void (session = next);

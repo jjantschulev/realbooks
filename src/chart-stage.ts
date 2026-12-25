@@ -3,7 +3,6 @@ import type { Person, SongFile } from "./api";
 import { avatar } from "./avatar";
 import { GROOVES, grooveFor, kitFor } from "./band/grooves";
 import { createPlayer, type Session, type Spot } from "./band/player";
-import { soundFiles, soundPath } from "./band/sampler";
 import { tastesOf } from "./band/taste";
 import type { Song } from "./catalog";
 import { chartName, removeSong, removeVariation, saveLyrics, saveVariation, styleNamed } from "./charts";
@@ -26,6 +25,7 @@ import { spansOf } from "./music/timeline";
 import { intervalTo, transposeChart } from "./music/transpose";
 import { applyChanges, chordsIn, NAME_LIMIT, toOriginalKey, toReadingKey, type SharedVariation, type Variation } from "./music/variation";
 import { scanImage } from "./pager";
+import { soundPaths, SOUNDS } from "./sound/packs";
 import { playbackScreen } from "./playback/playback-screen";
 import { keyPanel, layersPanel, minorOf, prettyKey } from "./panels";
 import { menuItem } from "./popover";
@@ -56,7 +56,8 @@ const styleOf = ({ created, style }: Song, feel?: string) => (created ? styleNam
 const grooveOf = (song: Song, feel?: string) => GROOVES.find(({ id }) => id === practiceOf(song.slug).groove) ?? grooveFor(styleOf(song, feel).id, feel);
 const kitOf = (song: Song, feel?: string) => kitFor(grooveOf(song, feel), bandSettings.get().kit);
 
-export const soundsOf = (song: Song) => soundFiles(kitOf(song), bandSettings.get().sound).map(soundPath);
+export { SOUNDS };
+export const soundsOf = (song: Song) => soundPaths(kitOf(song), bandSettings.get().sound);
 
 function scansOf(song: Song, { source }: Chart) {
   const scan = song.scans.find(({ book, page }) => book.id === source?.book && page === source.page) ?? song.scans[0];

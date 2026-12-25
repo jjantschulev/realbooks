@@ -7,7 +7,8 @@ import type { FeltCell } from "./grooves.ts";
 import { REACH, sampleLine } from "./line.ts";
 import { mix, pick, suits, type Random } from "./random.ts";
 
-export type BassNote = { at: number; ticks: number; midi: number; gain: number };
+export type BassTouch = "hammer" | "slide" | "dead";
+export type BassNote = { at: number; ticks: number; midi: number; gain: number; touch?: BassTouch };
 export type BassTaste = Ear & { busy: number; pedal: number };
 export type BassOptions = { taste: BassTaste; swing: number; bpm: number; dice: (...keys: number[]) => Random };
 export type Approach = { pitches: [number, number]; goal?: number };

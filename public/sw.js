@@ -1,7 +1,7 @@
 const SHELL = "shell-v2";
 const PAGES = "pages-v2";
 const DATA = "data-v1";
-const SOUNDS = "sounds-v1";
+const SOUNDS = "sounds-v2";
 const PATIENCE = 2000;
 
 self.addEventListener("install", () => self.skipWaiting());
