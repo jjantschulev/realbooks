@@ -18,10 +18,15 @@ export type Said = { at: number; index: number; spots: Spot[]; played: Played[] 
 export type Order = Performance & { before: Said[]; from: number };
 export type Chunk = { from: number; until: number; said: Said[]; tie: number; bass: BassNote[]; drums: DrumHit[] };
 
-export const REMEMBERED = 16;
+const MEMORY = 128;
 const USUAL_TEMPO = 120;
 const [SLOW, QUICK] = [-1.5, 1.5];
 const LOOSE = 0.7;
+
+export function recalled(said: Said[]) {
+  let room = MEMORY;
+  return said.slice(said.findLastIndex(({ played }) => (room -= played.length) < 0) + 1);
+}
 
 function along(steps: number[], x: number) {
   const at = Math.min(steps.length - 2, Math.floor(x * (steps.length - 1)));
@@ -61,11 +66,11 @@ export function* compose(order: Order, brain: Brain): Generator<Chunk> {
   const timing = timingFor(groove.slots, swing);
   const setting = settingFor(scene, net);
   const isAllowed = net.combos.map((bits) => isPlayable(bits, kit.hands));
-  const { barsAfter, outlooks } = ahead(order, swing);
-  const spots = spotsOf(scene, timing, barsAfter, landingFor(scene, net));
-  const later = outlooks.flatMap(({ barsAfter, ...outlook }) => [...spotsOf(outlook, timing, barsAfter).values()].flat());
+  const outlooks = ahead(order, swing);
+  const spots = spotsOf(scene, timing, landingFor(scene, net));
+  const later = outlooks.flatMap((outlook) => [...spotsOf(outlook, timing).values()].flat());
   const drumming = handsFor(scene, timing, brain);
-  let before = order.before.slice(-REMEMBERED);
+  let before = recalled(order.before);
 
   for (const [number, phrase] of phrasesOf(cells).entries()) {
     const now = phrase.filter(({ at }) => at >= order.from - 1);
@@ -85,6 +90,6 @@ export function* compose(order: Order, brain: Brain): Generator<Chunk> {
       bass: articulated(notesFrom(plucks, timing, { energy: tastes.bass.busy, random }), random),
       drums: drumming(now, said, before.at(-1)).sort((a, b) => a.at - b.at),
     };
-    before = [...before, ...said].slice(-REMEMBERED);
+    before = recalled([...before, ...said]);
   }
 }

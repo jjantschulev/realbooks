@@ -19,7 +19,7 @@ const KNOTS = 5;
 const STEP_SPAN = 1000;
 const SPAN = 32;
 
-export const MARKS = ["root", "quality", "nroot", "nquality", "dist", "place", "sec", "left", "since", "rest", "chorus", "who", "tail", "land"] as const;
+export const MARKS = ["root", "kind", "nroot", "nkind", "dist", "place", "sec", "left", "land"] as const;
 export type Beat = { marks: Record<(typeof MARKS)[number], number>; next: number; melody: number[]; slots: 3 | 4 };
 export type Played = { drums: number[]; bass: number[] };
 export type Setting = { groove: number; sub: number; compound: number; bs: number; ds: number; pace: number; wishes: (number | undefined)[] };
