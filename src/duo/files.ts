@@ -1,2 +1,2 @@
-export const MODEL = "/band/duo-41af66f2.bin";
+export const MODEL = "/band/duo-6721c39c.bin";
 export const BAND_FILES = [MODEL];
