@@ -87,11 +87,11 @@ One small neural network writes the bass and the drums together. It learned ever
 
 `src/duo` holds the network and everything around it:
 
-- **Frames:** `frames.ts` says what the players can see at each beat: this chord and the next, the melody, the place in the bar, the section, the bars that are left, the chorus and the block.
+- **Frames:** `frames.ts` says what the players can see at each beat: this chord and the next with the bass note as written, the melody, the place in the bar, the section and the bars that are left.
 - **Duet:** `duet.ts` draws one step after the other from `net.ts`, with the odds that the network gives. The network only accompanies: you play the solos.
 - **Limits:** `playable.ts` keeps the drums inside two hands and two feet, and the network has only the notes of a bass. One rule of taste is left: a half step never jumps an octave, because the network did that more often than real players do.
 - **Touch:** `touch.ts` is a second, tiny network. It says how hard and how early or late each drum hit is. `render.ts` turns steps into notes.
-- **Stream:** `compose.ts` gives one phrase at a time. A change of settings keeps what is playing and writes the rest again.
+- **Stream:** `compose.ts` gives one phrase at a time. The players remember the last 128 beats, a whole chorus of 32 bars. A change of settings keeps what is playing and writes the rest again.
 
 `test/band.test.ts` proves what must hold for any network: every chart plays in every meter, the bass stays in range, and two hands and two feet can play the drums. How good the band is gets measured outside the repository, against real players, and never blocks a change.
 

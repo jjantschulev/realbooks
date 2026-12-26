@@ -46,11 +46,8 @@ export function sceneOf(performance: Performance): Scene {
   return { ...performance, ...outlookOf(chart, pass, style, swing), bpm: speed, swing, dice: (...keys) => dice(seed, pass.at.block, pass.at.time, ...keys) };
 }
 
-export function ahead({ chart, style, later }: Performance, swing: number): { barsAfter: number; outlooks: (Outlook & { barsAfter: number })[] } {
-  const counts = later.map(({ bars }) => bars.length);
-  const from = (at: number) => counts.slice(at).reduce((sum, count) => sum + count, 0);
-  return { barsAfter: from(0), outlooks: later.flatMap((pass, at) => (pass.bars.length ? [{ ...outlookOf(chart, pass, style, swing), barsAfter: from(at + 1) }] : [])) };
-}
+export const ahead = ({ chart, style, later }: Performance, swing: number): Outlook[] =>
+  later.filter(({ bars }) => bars.length).map((pass) => outlookOf(chart, pass, style, swing));
 
 const leadIn = (chart: Chart, ticks: number, next: Pass | undefined) => (next?.pickup === undefined ? [] : [{ bar: next.pickup, at: ticks - meters(chart)[next.pickup].ticks }]);
 

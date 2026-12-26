@@ -1,18 +1,24 @@
 import type { Harmony as Written } from "../band/form.ts";
+import type { Chord } from "../music/chord.ts";
 import { pitchClass } from "../music/pitch.ts";
 
-export type Harmony = { root: number; quality: number };
+export type Harmony = { root: number; kind: number };
 
-const [MAJOR, DOMINANT, MINOR, HALF_DIMINISHED, DIMINISHED, SUSPENDED, NONE] = [0, 1, 2, 3, 4, 5, 6];
+const QUALITIES = ["major", "dominant", "minor", "half diminished", "diminished", "suspended"] as const;
+const OCTAVE = 12;
 
-export const SILENT: Harmony = { root: 12, quality: NONE };
+export const SILENT: Harmony = { root: OCTAVE, kind: QUALITIES.length * OCTAVE };
+
+function qualityOf({ core }: Chord): (typeof QUALITIES)[number] {
+  const hasSeventh = core.includes(10);
+  if (core.includes(4)) return hasSeventh ? "dominant" : "major";
+  if (!core.includes(3)) return "suspended";
+  if (core.includes(7) || !core.includes(6)) return "minor";
+  return hasSeventh ? "half diminished" : "diminished";
+}
 
 export function heardAs({ chord }: Written): Harmony {
   const root = pitchClass(chord.bass ?? chord.root);
-  const above = new Set(chord.core.map((step) => (pitchClass(chord.root) + step - root + 12) % 12));
-  const hasSeventh = above.has(10);
-  if (above.has(4)) return { root, quality: hasSeventh ? DOMINANT : MAJOR };
-  if (!above.has(3)) return { root, quality: SUSPENDED };
-  if (above.has(7) || !above.has(6)) return { root, quality: MINOR };
-  return { root, quality: hasSeventh ? HALF_DIMINISHED : DIMINISHED };
+  const inversion = (root - pitchClass(chord.root) + OCTAVE) % OCTAVE;
+  return { root, kind: QUALITIES.indexOf(qualityOf(chord)) * OCTAVE + inversion };
 }

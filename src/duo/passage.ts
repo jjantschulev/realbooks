@@ -3,7 +3,7 @@ import type { BassNote, DrumHit } from "../band/notes.ts";
 import { mix } from "../band/random.ts";
 import type { Pass } from "../music/arrangement.ts";
 import type { Chart } from "../music/chart.ts";
-import { REMEMBERED, type Chunk, type Said } from "./compose.ts";
+import { recalled, type Chunk, type Said } from "./compose.ts";
 import { closing } from "./render.ts";
 
 export type Passage = Outline & { bass: BassNote[]; drums: DrumHit[]; said: Said[] };
@@ -27,7 +27,7 @@ export function joined(passage: Passage, { from, until, said, tie, bass, drums }
   return { ...passage, bass: [...before.slice(0, -1), ...(held ? [held] : []), ...bass, ...passage.bass.filter(({ at }) => at >= until - MARGIN)], drums: around(passage.drums, drums), said: around(passage.said, said) };
 }
 
-export const remembered = (before: Said[], { said }: Passage, until = Infinity) => [...before, ...said.filter(({ at }) => at < until - MARGIN)].slice(-REMEMBERED);
+export const remembered = (before: Said[], { said }: Passage, until = Infinity) => recalled([...before, ...said.filter(({ at }) => at < until - MARGIN)]);
 
 export function ringing(chart: Chart, last: Pass | undefined, style: Style, before: Passage | undefined): Passage {
   const harmony = last && lastHarmony(chart, last, style);
