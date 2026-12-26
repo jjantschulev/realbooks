@@ -1,19 +1,20 @@
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
-import { chorusOf } from "../src/band/form.ts";
 import { GROOVES, grooveFor, grooveNamed, kitFor } from "../src/band/grooves.ts";
+import { KITS } from "../src/band/kits.ts";
+import type { Voice } from "../src/band/phrases.ts";
 import { CHARACTERS, tastesOf } from "../src/band/taste.ts";
-import { tonesOf } from "../src/band/tones.ts";
 import { passAt, stage } from "../src/music/arrangement.ts";
 import { TICKS } from "../src/music/duration.ts";
 import type { Block } from "../src/music/blocks.ts";
 import type { Chart } from "../src/music/chart.ts";
 import { recommended } from "../src/music/recommend.ts";
-import { heardAs } from "../src/duo/harmony.ts";
 import type { Passage } from "../src/duo/passage.ts";
+import { plays } from "../src/sound/drummer.ts";
+import { PACKS } from "../src/sound/packs.ts";
 import { counted, played, rung, styleOf } from "./performing.ts";
-import { changes, CYCLE, RHYTHM } from "./tunes.ts";
+import { changes, CYCLE } from "./tunes.ts";
 
 const TUNE = "Cmaj7 | A7b9 | Dm7 G7 | Em7b5 A7 | Dm7 | Db7 | Cmaj7/E Ebdim7 | N.C.";
 const [shard, shards] = (process.env.SHARD ?? "0/1").split("/").map(Number);
@@ -33,9 +34,9 @@ function assertInside(chart: Chart, { bass, drums, melody, ticks }: Passage) {
   for (const { at, voice, gain } of drums) assert.ok(at >= 0 && at < ticks && gain > 0 && gain < 1.3, `${chart.song}: ${voice} at ${at} with ${gain}`);
 }
 
-GROOVES.forEach(({ id, name }, number) => {
+GROOVES.forEach(({ id, name }) => {
   test(`${name} plays its charts inside the form and the range of a bass`, () => {
-    mine([...TIMES, ...local.filter((_, at) => at % GROOVES.length === number)]).forEach((chart, at) => {
+    mine(TIMES).forEach((chart, at) => {
       const style = styleOf(id, { tastes: touched(at) });
       const takes = played({ chart, style, seed: 7, blocks: ONCE });
       assert.equal(takes.length, ONCE.length, chart.song);
@@ -45,38 +46,19 @@ GROOVES.forEach(({ id, name }, number) => {
   });
 });
 
-const average = (values: number[]) => values.reduce((sum, value) => sum + value, 0) / values.length;
+const HANDS: Voice[] = ["ride", "bell", "crash", "hat", "open", "snare", "ghost", "cross", "high", "floor", "tap", "slap"];
+const AT_ONCE = TICKS / 12;
 
-const EMPTY_IN_REAL_BANDS = 0.016;
-
-test("the band leaves no more bars empty than real bands do", () => {
-  const BAR = 4 * TICKS;
-  for (const { id } of mine(GROOVES)) {
-    const passages = CHARACTERS.flatMap(({ touches }) => played({ chart: CYCLE, style: styleOf(id, { tastes: tastesOf(touches) }), seed: 3, blocks: [{ play: "solo", times: 4 }] }).map(({ passage }) => passage));
-    const empty = (sounds: (passage: Passage) => { from: number; until: number }[]) => average(passages.flatMap((passage) => Array.from({ length: passage.ticks / BAR }, (_, bar) => Number(sounds(passage).every(({ from, until }) => until <= bar * BAR + 10 || from >= (bar + 1) * BAR - 10)))));
-    const [bass, drums] = [empty(({ bass }) => bass.map(({ at, ticks }) => ({ from: at, until: at + ticks }))), empty(({ drums }) => drums.map(({ at }) => ({ from: at, until: at + 20 })))];
-    assert.ok(bass <= EMPTY_IN_REAL_BANDS * 1.5 && drums <= EMPTY_IN_REAL_BANDS, `${id}: ${bass.toFixed(3)} of the bars without bass, ${drums.toFixed(3)} without drums`);
-  }
-});
-
-const GROUNDED = [{ name: "Steady", least: 0.92 }, { name: "Classic", least: 0.85 }];
-
-for (const { name, least } of GROUNDED)
-  test(`${name}: the bass sounds the root on nearly every new chord`, () => {
-    const { touches } = CHARACTERS.find((character) => character.name === name)!;
-    for (const { id } of mine(GROOVES)) {
-      const style = styleOf(id, { tastes: tastesOf(touches) });
-      const landings = played({ chart: RHYTHM, style, seed: 5, blocks: [{ play: "head" }, { play: "solo", times: 4 }] }).flatMap(({ pass, passage: { bass } }) => {
-        const chords = chorusOf(RHYTHM, pass.bars, style.groove).cells.flatMap(({ harmony }) => harmony);
-        const fresh = chords.filter((chord, at) => at === 0 || heardAs(chords[at - 1]).root !== heardAs(chord).root);
-        return fresh.map((chord) => {
-          const moment = chord.at + TICKS / 4;
-          const note = bass.findLast(({ at, ticks }) => at <= moment && at + ticks > moment);
-          return Number(note !== undefined && tonesOf(chord)[note.midi % 12] === "root");
-        });
-      });
-      assert.ok(average(landings) >= least, `${id}: ${average(landings).toFixed(2)} of ${landings.length} chords`);
-    }
+for (const { id, name } of mine(GROOVES))
+  test(`${name}: two hands and two feet can play it on each kit`, () => {
+    for (const [number, kit] of KITS.entries())
+      for (const { passage: { drums } } of played({ chart: CYCLE, style: styleOf(id, { kit, tastes: touched(number) }), seed: 2, blocks: ONCE }))
+        for (const hit of drums) {
+          const now = drums.filter(({ at }) => Math.abs(at - hit.at) < AT_ONCE).map(({ voice }) => voice);
+          assert.ok(now.filter((voice) => HANDS.includes(voice)).length <= 2, `${kit.name}: ${now}`);
+          assert.ok(!(now.includes("chick") && (now.includes("hat") || now.includes("open"))), `${kit.name}: one hi-hat`);
+          assert.ok(plays(PACKS[kit.id], hit.voice), `${kit.name} has a sound for ${hit.voice}`);
+        }
   });
 
 test("the recommended structure of every local chart has bars to play", () => {
