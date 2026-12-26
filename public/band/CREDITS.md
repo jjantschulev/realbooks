@@ -12,6 +12,7 @@ Some of this data may not be used commercially, so the app must stay non-commerc
 | [RWC Music Database](https://zenodo.org/records/17177919), Masataka Goto and others, with the [RWC 2.0 annotations](https://github.com/rwc-music/rwc-annotations-archive) | jazz, pop and Latin bands | CC BY-NC 4.0 |
 | [Groove MIDI Dataset](https://magenta.tensorflow.org/datasets/groove), Google Magenta | real drummers: patterns, touch and timing | CC BY 4.0 |
 | [Jazz Drums Solos](https://zenodo.org/records/22884327), Rodrigo Alvarado Castañeda and others | drummers, first stage only | CC BY 4.0 |
+| The chord charts of this app, with the sources in `README.md` | songs that match the data below taught a small reader to hear its chords | see `README.md` |
 | [Lakh MIDI Dataset](https://colinraffel.com/projects/lmd/), Colin Raffel | bass and drums together, in every style | CC BY 4.0 |
 | [Discover MIDI Dataset](https://huggingface.co/datasets/projectlosangeles/Discover-MIDI-Dataset), Project Los Angeles | bass and drums together, in every style | CC BY-NC-SA 4.0 |
 | [ADTOF](https://github.com/MZehren/ADTOF), Mickaël Zehren and others | hears the drums in the recordings below | CC BY-NC-SA 4.0 |
