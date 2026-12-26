@@ -93,7 +93,7 @@ One small neural network writes the bass and the drums together. It learned ever
 - **Touch:** `touch.ts` is a second, tiny network. It says how hard and how early or late each drum hit is. `render.ts` turns steps into notes.
 - **Stream:** `compose.ts` gives one phrase at a time. A change of settings keeps what is playing and writes the rest again.
 
-`test/bass.test.ts` and `test/drums.test.ts` compare the band with real players: how often a leading note resolves, how often a note repeats, how long the line runs, and where the fills are.
+`test/band.test.ts` proves what must hold for any network: every chart plays in every meter, the bass stays in range, and two hands and two feet can play the drums. How good the band is gets measured outside the repository, against real players, and never blocks a change.
 
 The file in `public/band` is the network. It is made outside this repository, from the data in `public/band/CREDITS.md`. The repository holds only what was learned, not the recordings or the transcriptions. Some of that data is for non-commercial use only, so the network is too.
 
